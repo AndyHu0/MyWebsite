@@ -14,11 +14,12 @@ python -m pip install -r requirements.txt gunicorn
 set -a; source ~/mblog/.env; set +a
 python manage.py migrate
 python manage.py seed_etfs
+python manage.py sync_tw_etfs
 python manage.py collectstatic --noinput
 sudo systemctl restart mblog
 ```
 
-*(若想立刻抓取一次最新實盤收盤價取代示範資料，可接著執行 `python manage.py update_etf_prices`。)*
+*(若想為特定 ETF 補齊近 3 個月完整 Yahoo Finance 歷史走勢，可執行 `python manage.py update_etf_prices --ticker 0050`，或不加參數更新所有 ETF。)*
 
 ---
 
@@ -73,7 +74,7 @@ echo "=== 更新完成！請開啟 http://${VM_IP}/ ==="
 執行 `crontab -e`（首次選 `1` nano），在最下方加入一行（台北時間週一至週五 14:10，若伺服器為 UTC 時區請改為 `10 6 * * 1-5`）：
 
 ```cron
-10 6 * * 1-5 cd /home/<USER>/mblog && set -a && . ./.env && set +a && /home/<USER>/mblog/.venv/bin/python manage.py update_etf_prices >> /home/<USER>/mblog/update_prices.log 2>&1
+10 6 * * 1-5 cd /home/<USER>/mblog && set -a && . ./.env && set +a && /home/<USER>/mblog/.venv/bin/python manage.py sync_tw_etfs >> /home/<USER>/mblog/update_prices.log 2>&1
 ```
 
 *(將 `<USER>` 換成 `whoami` 顯示的帳號名稱。)*

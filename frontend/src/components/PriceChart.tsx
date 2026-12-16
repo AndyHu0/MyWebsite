@@ -11,6 +11,7 @@ import {
   Tooltip,
 } from "chart.js";
 import type { PricePoint } from "../types/etf";
+import { InfoIcon } from "./Icons";
 import { formatPrice, formatSignedPct } from "../utils/format";
 
 Chart.register(
@@ -39,8 +40,11 @@ export function PriceChart({
 }: PriceChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const hasEnoughHistory = history.length >= 2;
+  const latestPoint = history.length > 0 ? history[history.length - 1] : null;
+
   const stats = useMemo(() => {
-    if (history.length === 0) {
+    if (history.length < 2) {
       return null;
     }
     const closes = history.map((p) => p.close);
@@ -60,7 +64,7 @@ export function PriceChart({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || history.length === 0) {
+    if (!canvas || history.length < 2) {
       return;
     }
 
@@ -169,11 +173,13 @@ export function PriceChart({
           <p className="dark-chart-subtitle tabular-nums">
             {stats
               ? `資料區間：${stats.startDate} ～ ${stats.endDate}（${history.length} 個交易日・${priceSourceLabel}）`
+              : latestPoint
+              ? `目前僅收錄最新交易日 ${latestPoint.date} 收盤價 ${formatPrice(latestPoint.close)}（${priceSourceLabel}）`
               : "尚無歷史價格資料"}
           </p>
         </div>
 
-        {stats && (
+        {stats ? (
           <div className="dark-chart-stats tabular-nums">
             <div className="dark-stat">
               <span className="dark-stat-label">區間最高</span>
@@ -198,11 +204,32 @@ export function PriceChart({
               </span>
             </div>
           </div>
-        )}
+        ) : latestPoint ? (
+          <div className="dark-chart-stats tabular-nums">
+            <div className="dark-stat">
+              <span className="dark-stat-label">最新收盤價（{latestPoint.date}）</span>
+              <span className="dark-stat-value">{formatPrice(latestPoint.close)}</span>
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      {history.length === 0 ? (
-        <p className="dark-chart-subtitle">目前沒有可顯示的歷史收盤價紀錄。</p>
+      {!hasEnoughHistory ? (
+        <div className="dark-chart-notice" role="status">
+          <div className="dark-chart-notice-head">
+            <InfoIcon size={16} />
+            <span>尚未載入完整 3 個月歷史走勢</span>
+          </div>
+          <p className="dark-chart-notice-body">
+            {latestPoint
+              ? `目前資料庫僅存有最新一個交易日（${latestPoint.date}）的收盤價紀錄，暫時無法繪製近 3 個月折線走勢圖。`
+              : "目前資料庫尚未收錄此檔 ETF 的歷史收盤價紀錄，暫時無法繪製近 3 個月折線走勢圖。"}
+            網站管理員可於伺服器執行以下排程指令，即可抓取並補齊近 3 個月歷史報價：
+          </p>
+          <code className="dark-chart-notice-cmd">
+            python manage.py update_etf_prices --ticker {ticker}
+          </code>
+        </div>
       ) : (
         <div className="chart-canvas-wrap">
           <canvas ref={canvasRef} />

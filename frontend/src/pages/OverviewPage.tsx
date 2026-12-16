@@ -26,6 +26,7 @@ interface OverviewPageProps {
 }
 
 const MAX_COMPARE = 4;
+const PAGE_SIZE = 24;
 
 export function OverviewPage({
   selectedTickers,
@@ -38,6 +39,7 @@ export function OverviewPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<EtfFilterState>(DEFAULT_ETF_FILTER);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,6 +70,25 @@ export function OverviewPage({
     () => filterAndSortEtfs(etfs, filter),
     [etfs, filter]
   );
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredEtfs.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedEtfs = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredEtfs.slice(start, start + PAGE_SIZE);
+  }, [filteredEtfs, safePage]);
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setCurrentPage(clamped);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const selectedSet = useMemo(
     () => new Set(selectedTickers),
@@ -141,105 +162,130 @@ export function OverviewPage({
           </button>
         </div>
       ) : (
-        <section className="etf-grid" aria-label="台股 ETF 清單">
-          {filteredEtfs.map((etf) => {
-            const isSelected = selectedSet.has(etf.ticker);
-            const atLimit = !isSelected && selectedTickers.length >= MAX_COMPARE;
-            const trendClass = getTaiwanTrendClass(etf.price_change);
+        <>
+          <section className="etf-grid" aria-label="台股 ETF 清單">
+            {paginatedEtfs.map((etf) => {
+              const isSelected = selectedSet.has(etf.ticker);
+              const atLimit = !isSelected && selectedTickers.length >= MAX_COMPARE;
+              const trendClass = getTaiwanTrendClass(etf.price_change);
 
-            return (
-              <article
-                key={etf.ticker}
-                className={`etf-card ${isSelected ? "etf-card--selected" : ""}`}
-              >
-                <div className="etf-card-header">
-                  <div>
-                    <div className="etf-ticker-row">
-                      <Link
-                        to={`/etf/${encodeURIComponent(etf.ticker)}`}
-                        className="etf-ticker tabular-nums"
-                      >
-                        {etf.ticker}
-                      </Link>
-                      <Link
-                        to={`/etf/${encodeURIComponent(etf.ticker)}`}
-                        className="etf-name"
-                      >
-                        {etf.name}
-                      </Link>
-                    </div>
-                    <div className="etf-meta-line tabular-nums">
-                      <span className="meta-pill">{etf.category_label}</span>
-                      <span>{etf.dividend_frequency_label}</span>
-                      <span>·</span>
-                      <span>規模 {formatAum(etf.aum_billion)}</span>
-                      <span>·</span>
-                      <span>{etf.price_source_label}</span>
-                    </div>
-                  </div>
-
-                  <div className="etf-price-block tabular-nums">
-                    <div className="etf-price-main">
-                      {formatPrice(etf.latest_price)}
-                    </div>
-                    <div className={`etf-price-delta ${trendClass}`}>
-                      {formatSignedNumber(etf.price_change)} (
-                      {formatSignedPct(etf.price_change_pct)})
-                    </div>
-                  </div>
-                </div>
-
-                <p className="etf-summary">{etf.summary}</p>
-
-                <div className="etf-eval-grid">
-                  {DIMENSION_ORDER.map((dimKey) => {
-                    const dim = etf.evaluation[dimKey];
-                    return (
-                      <div key={dimKey} className="etf-eval-item">
-                        <div className="etf-eval-top">
-                          <span className="etf-eval-title">{dim.title}</span>
-                          <BadgeLevel level={dim.level} label={dim.label} />
-                        </div>
-                        <span className="etf-eval-metric tabular-nums">
-                          {dim.metric_text}
-                        </span>
+              return (
+                <article
+                  key={etf.ticker}
+                  className={`etf-card ${isSelected ? "etf-card--selected" : ""}`}
+                >
+                  <div className="etf-card-header">
+                    <div>
+                      <div className="etf-ticker-row">
+                        <Link
+                          to={`/etf/${encodeURIComponent(etf.ticker)}`}
+                          className="etf-ticker tabular-nums"
+                        >
+                          {etf.ticker}
+                        </Link>
+                        <Link
+                          to={`/etf/${encodeURIComponent(etf.ticker)}`}
+                          className="etf-name"
+                        >
+                          {etf.name}
+                        </Link>
                       </div>
-                    );
-                  })}
-                </div>
+                      <div className="etf-meta-line tabular-nums">
+                        <span className="meta-pill">{etf.category_label}</span>
+                        <span>{etf.dividend_frequency_label}</span>
+                        <span>·</span>
+                        <span>規模 {formatAum(etf.aum_billion)}</span>
+                        <span>·</span>
+                        <span>{etf.price_source_label}</span>
+                      </div>
+                    </div>
 
-                <div className="etf-card-footer">
-                  <button
-                    type="button"
-                    className={`compare-toggle-btn ${
-                      isSelected ? "selected" : ""
-                    }`}
-                    disabled={atLimit}
-                    onClick={() => onToggleCompare(etf.ticker)}
-                    title={
-                      atLimit
-                        ? "最多可同時比較 4 檔 ETF"
-                        : isSelected
-                        ? "從比較清單移除"
-                        : "加入並排比較"
-                    }
-                  >
-                    {isSelected ? <CheckIcon size={15} /> : <CompareIcon size={15} />}
-                    {isSelected ? "已加入比較" : "加入比較"}
-                  </button>
+                    <div className="etf-price-block tabular-nums">
+                      <div className="etf-price-main">
+                        {formatPrice(etf.latest_price)}
+                      </div>
+                      <div className={`etf-price-delta ${trendClass}`}>
+                        {formatSignedNumber(etf.price_change)} (
+                        {formatSignedPct(etf.price_change_pct)})
+                      </div>
+                    </div>
+                  </div>
 
-                  <Link
-                    to={`/etf/${encodeURIComponent(etf.ticker)}`}
-                    className="detail-link"
-                  >
-                    <ChartIcon size={15} />
-                    查看詳情與走勢 →
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+                  <p className="etf-summary">{etf.summary}</p>
+
+                  <div className="etf-eval-grid">
+                    {DIMENSION_ORDER.map((dimKey) => {
+                      const dim = etf.evaluation[dimKey];
+                      return (
+                        <div key={dimKey} className="etf-eval-item">
+                          <div className="etf-eval-top">
+                            <span className="etf-eval-title">{dim.title}</span>
+                            <BadgeLevel level={dim.level} label={dim.label} />
+                          </div>
+                          <span className="etf-eval-metric tabular-nums">
+                            {dim.metric_text}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="etf-card-footer">
+                    <button
+                      type="button"
+                      className={`compare-toggle-btn ${
+                        isSelected ? "selected" : ""
+                      }`}
+                      disabled={atLimit}
+                      onClick={() => onToggleCompare(etf.ticker)}
+                      title={
+                        atLimit
+                          ? "最多可同時比較 4 檔 ETF"
+                          : isSelected
+                          ? "從比較清單移除"
+                          : "加入並排比較"
+                      }
+                    >
+                      {isSelected ? <CheckIcon size={15} /> : <CompareIcon size={15} />}
+                      {isSelected ? "已加入比較" : "加入比較"}
+                    </button>
+
+                    <Link
+                      to={`/etf/${encodeURIComponent(etf.ticker)}`}
+                      className="detail-link"
+                    >
+                      <ChartIcon size={15} />
+                      查看詳情與走勢 →
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+
+          <nav className="pagination-bar" aria-label="ETF 清單分頁導覽">
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={safePage <= 1}
+              onClick={() => handlePageChange(safePage - 1)}
+            >
+              上一頁
+            </button>
+            <span className="pagination-status tabular-nums">
+              第 <strong>{safePage}</strong> / <strong>{totalPages}</strong> 頁（共{" "}
+              <strong>{filteredEtfs.length}</strong> 檔）
+            </span>
+            <button
+              type="button"
+              className="pagination-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => handlePageChange(safePage + 1)}
+            >
+              下一頁
+            </button>
+          </nav>
+        </>
       )}
 
       {selectedTickers.length > 0 && (

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { fetchEtfCompare, fetchEtfs } from "../api/etfApi";
 import { BadgeLevel } from "../components/BadgeLevel";
 import { CompareChart } from "../components/CompareChart";
-import { ArrowLeftIcon, CheckIcon } from "../components/Icons";
+import { ArrowLeftIcon, CheckIcon, SearchIcon } from "../components/Icons";
 import {
   DIMENSION_ORDER,
   type EtfCompareResponse,
@@ -55,6 +55,7 @@ export function ComparePage({
   );
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pickerQuery, setPickerQuery] = useState("");
 
   const urlTickers = useMemo(
     () => parseTickersParam(searchParams.get("tickers")),
@@ -105,6 +106,59 @@ export function ComparePage({
 
   const activeTickers = urlTickers.length > 0 ? urlTickers : selectedTickers;
   const activeKey = activeTickers.join(",");
+
+  const etfByTicker = useMemo(
+    () => new Map(allEtfs.map((e) => [e.ticker, e])),
+    [allEtfs]
+  );
+
+  const popularEtfs = useMemo(() => {
+    return [...allEtfs]
+      .sort((a, b) => {
+        if (b.avg_daily_volume !== a.avg_daily_volume) {
+          return b.avg_daily_volume - a.avg_daily_volume;
+        }
+        if (b.aum_billion !== a.aum_billion) {
+          return b.aum_billion - a.aum_billion;
+        }
+        return a.ticker.localeCompare(b.ticker);
+      })
+      .slice(0, 10);
+  }, [allEtfs]);
+
+  const pickerResults = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) {
+      return {
+        isSearching: false,
+        totalMatches: popularEtfs.length,
+        items: popularEtfs,
+      };
+    }
+
+    const matched = allEtfs.filter((etf) => {
+      const haystack =
+        `${etf.ticker} ${etf.name} ${etf.category_label} ${etf.tracking_index}`.toLowerCase();
+      return haystack.includes(q);
+    });
+
+    matched.sort((a, b) => {
+      const aTicker = a.ticker.toLowerCase();
+      const bTicker = b.ticker.toLowerCase();
+      const aExact = aTicker === q ? 2 : aTicker.startsWith(q) ? 1 : 0;
+      const bExact = bTicker === q ? 2 : bTicker.startsWith(q) ? 1 : 0;
+      if (bExact !== aExact) {
+        return bExact - aExact;
+      }
+      return b.avg_daily_volume - a.avg_daily_volume;
+    });
+
+    return {
+      isSearching: true,
+      totalMatches: matched.length,
+      items: matched.slice(0, 12),
+    };
+  }, [allEtfs, pickerQuery, popularEtfs]);
 
   // Fetch comparison data whenever 2-4 tickers are active
   useEffect(() => {
@@ -189,24 +243,92 @@ export function ComparePage({
           </span>
         </div>
 
-        <div className="compare-chips-wrap">
-          {allEtfs.map((etf) => {
-            const active = activeTickers.includes(etf.ticker);
-            const disabled = !active && activeTickers.length >= 4;
-            return (
-              <button
-                key={etf.ticker}
-                type="button"
-                className={`chip-btn tabular-nums ${active ? "active" : ""}`}
-                disabled={disabled}
-                onClick={() => handleToggleTicker(etf.ticker)}
-              >
-                {active && <CheckIcon size={14} />}
-                {etf.ticker} {etf.name}
-              </button>
-            );
-          })}
+        <div className="compare-selected-row" aria-label="目前選取的比較標的">
+          {activeTickers.length === 0 ? (
+            <span className="compare-empty-hint">
+              尚未選取標的，請於下方搜尋或點選熱門 ETF 加入比較。
+            </span>
+          ) : (
+            activeTickers.map((ticker) => {
+              const item = etfByTicker.get(ticker);
+              return (
+                <span
+                  key={ticker}
+                  className="compare-selected-chip tabular-nums"
+                >
+                  <strong>{ticker}</strong>
+                  {item ? ` ${item.name}` : ""}
+                  <button
+                    type="button"
+                    className="compare-selected-remove"
+                    aria-label={`移除 ${ticker}`}
+                    onClick={() => handleToggleTicker(ticker)}
+                  >
+                    ×
+                  </button>
+                </span>
+              );
+            })
+          )}
         </div>
+
+        <div className="compare-picker-search-row">
+          <div className="search-field compare-picker-search">
+            <span className="search-field-icon">
+              <SearchIcon size={16} />
+            </span>
+            <input
+              type="search"
+              className="search-input"
+              value={pickerQuery}
+              onChange={(e) => setPickerQuery(e.target.value)}
+              placeholder="搜尋代號或名稱加入比較，例如 0050、00679B、高股息..."
+              aria-label="搜尋代號或名稱加入比較"
+            />
+          </div>
+          {pickerQuery.trim() !== "" && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setPickerQuery("")}
+            >
+              清除搜尋
+            </button>
+          )}
+        </div>
+
+        <div className="compare-picker-caption tabular-nums">
+          {pickerResults.isSearching
+            ? pickerResults.totalMatches > 12
+              ? `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔（顯示前 12 檔）`
+              : `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔`
+            : `熱門成交量快速挑選（前 ${pickerResults.items.length} 檔・共收錄 ${allEtfs.length} 檔）`}
+        </div>
+
+        {pickerResults.items.length === 0 ? (
+          <p className="compare-picker-empty">
+            找不到符合「{pickerQuery.trim()}」的台股 ETF，請嘗試其他代號或關鍵字。
+          </p>
+        ) : (
+          <div className="compare-chips-wrap">
+            {pickerResults.items.map((etf) => {
+              const active = activeTickers.includes(etf.ticker);
+              const disabled = !active && activeTickers.length >= 4;
+              return (
+                <button
+                  key={etf.ticker}
+                  type="button"
+                  className={`chip-btn tabular-nums ${active ? "active" : ""}`}
+                  disabled={disabled}
+                  onClick={() => handleToggleTicker(etf.ticker)}
+                >
+                  {active && <CheckIcon size={14} />}
+                  {etf.ticker} {etf.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {error && <div className="error-banner">{error}</div>}
