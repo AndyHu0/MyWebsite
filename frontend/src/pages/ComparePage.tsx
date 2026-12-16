@@ -1,0 +1,453 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchEtfCompare, fetchEtfs } from "../api/etfApi";
+import { BadgeLevel } from "../components/BadgeLevel";
+import { CompareChart } from "../components/CompareChart";
+import { ArrowLeftIcon, CheckIcon } from "../components/Icons";
+import {
+  DIMENSION_ORDER,
+  type EtfCompareResponse,
+  type EtfItem,
+} from "../types/etf";
+import {
+  formatAum,
+  formatPct,
+  formatPrice,
+  formatSignedPct,
+  formatVolume,
+  getTaiwanTrendClass,
+} from "../utils/format";
+
+interface ComparePageProps {
+  selectedTickers: string[];
+  onSetSelectedTickers: (tickers: string[]) => void;
+}
+
+function parseTickersParam(raw: string | null): string[] {
+  if (!raw) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(",")) {
+    const clean = part.trim().toUpperCase();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      result.push(clean);
+    }
+    if (result.length >= 4) {
+      break;
+    }
+  }
+  return result;
+}
+
+export function ComparePage({
+  selectedTickers,
+  onSetSelectedTickers,
+}: ComparePageProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [allEtfs, setAllEtfs] = useState<EtfItem[]>([]);
+  const [compareData, setCompareData] = useState<EtfCompareResponse | null>(
+    null
+  );
+  const [loadingCompare, setLoadingCompare] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const urlTickers = useMemo(
+    () => parseTickersParam(searchParams.get("tickers")),
+    [searchParams]
+  );
+
+  // Sync URL -> shared state if URL has tickers; otherwise push shared state to URL
+  useEffect(() => {
+    if (urlTickers.length > 0) {
+      const same =
+        urlTickers.length === selectedTickers.length &&
+        urlTickers.every((t, i) => t === selectedTickers[i]);
+      if (!same) {
+        onSetSelectedTickers(urlTickers);
+      }
+    } else if (selectedTickers.length >= 2) {
+      setSearchParams({ tickers: selectedTickers.join(",") }, { replace: true });
+    }
+  }, [urlTickers, selectedTickers, onSetSelectedTickers, setSearchParams]);
+
+  // Load full list of ETFs for selector chips
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEtfs(controller.signal)
+      .then((res) => {
+        setAllEtfs(res.etfs);
+        // If neither URL nor selected state has >= 2 tickers, default to first 2 ETFs
+        if (
+          urlTickers.length === 0 &&
+          selectedTickers.length === 0 &&
+          res.etfs.length >= 2
+        ) {
+          const defaults = [res.etfs[0].ticker, res.etfs[1].ticker];
+          onSetSelectedTickers(defaults);
+          setSearchParams({ tickers: defaults.join(",") }, { replace: true });
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setError(err instanceof Error ? err.message : "無法載入 ETF 清單");
+      });
+
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const activeTickers = urlTickers.length > 0 ? urlTickers : selectedTickers;
+  const activeKey = activeTickers.join(",");
+
+  // Fetch comparison data whenever 2-4 tickers are active
+  useEffect(() => {
+    if (activeTickers.length < 2 || activeTickers.length > 4) {
+      setCompareData(null);
+      setError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingCompare(true);
+    setError(null);
+
+    fetchEtfCompare(activeTickers, controller.signal)
+      .then((res) => setCompareData(res))
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setCompareData(null);
+        setError(err instanceof Error ? err.message : "無法載入比較資料");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingCompare(false);
+        }
+      });
+
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey]);
+
+  const handleToggleTicker = (ticker: string) => {
+    const exists = activeTickers.includes(ticker);
+    let next: string[];
+    if (exists) {
+      next = activeTickers.filter((t) => t !== ticker);
+    } else {
+      if (activeTickers.length >= 4) {
+        return;
+      }
+      next = [...activeTickers, ticker];
+    }
+    onSetSelectedTickers(next);
+    if (next.length > 0) {
+      setSearchParams({ tickers: next.join(",") }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
+
+  const isLeader = (list: string[] | undefined, ticker: string) =>
+    Boolean(list && list.includes(ticker));
+
+  return (
+    <div>
+      <div className="breadcrumb-bar">
+        <Link to="/" className="back-link">
+          <ArrowLeftIcon size={16} />
+          返回台股 ETF 總覽與篩選
+        </Link>
+      </div>
+
+      <header className="editorial-hero">
+        <div>
+          <div className="hero-eyebrow">並排比較・含息還原走勢</div>
+          <h1 className="hero-title">台股 ETF 多檔並排比較</h1>
+          <p className="hero-lead">
+            同時挑選 2 至 4 檔台股 ETF，將不同股價正規化至共同起始日 0.00%
+            觀察相對走勢，並逐項對照四大面向燈號與關鍵數據。表格僅高亮單項領先指標，不進行加權總分排名。
+          </p>
+        </div>
+      </header>
+
+      <section className="compare-selector-panel" aria-label="選擇比較標的">
+        <div className="compare-selector-head">
+          <span className="match-counter tabular-nums">
+            已選擇 <strong>{activeTickers.length}</strong> / 4 檔（需選 2–4 檔）
+          </span>
+          <span className="filter-inline-label">
+            網址已同步更新，可直接分享目前比較組合
+          </span>
+        </div>
+
+        <div className="compare-chips-wrap">
+          {allEtfs.map((etf) => {
+            const active = activeTickers.includes(etf.ticker);
+            const disabled = !active && activeTickers.length >= 4;
+            return (
+              <button
+                key={etf.ticker}
+                type="button"
+                className={`chip-btn tabular-nums ${active ? "active" : ""}`}
+                disabled={disabled}
+                onClick={() => handleToggleTicker(etf.ticker)}
+              >
+                {active && <CheckIcon size={14} />}
+                {etf.ticker} {etf.name}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      {activeTickers.length < 2 ? (
+        <div className="state-card">
+          <h3>請至少選擇 2 檔台股 ETF</h3>
+          <p>點選上方代號標籤即可即時載入含息還原走勢疊圖與四大面向對照表。</p>
+        </div>
+      ) : loadingCompare ? (
+        <div className="state-card">
+          <h3>正在計算正規化走勢與比較數據…</h3>
+          <p>請稍候片刻。</p>
+        </div>
+      ) : compareData ? (
+        <>
+          <CompareChart
+            series={compareData.normalized_series}
+            commonDates={compareData.common_dates}
+          />
+
+          <section aria-label="四大面向與量化數據對照表">
+            <h2 className="section-heading">四大面向燈號與量化指標對照</h2>
+            <p className="section-subcopy">
+              綠色高亮標示該單一量化指標表現較佳者（不同類型 ETF
+              訴求各異，本站不提供綜合總分）。
+            </p>
+
+            <div className="compare-table-wrap">
+              <table className="compare-table">
+                <thead>
+                  <tr>
+                    <th scope="col">比較項目</th>
+                    {compareData.etfs.map((etf) => (
+                      <th key={etf.ticker} scope="col">
+                        <Link to={`/etf/${encodeURIComponent(etf.ticker)}`}>
+                          <span className="compare-col-ticker tabular-nums">
+                            {etf.ticker}
+                          </span>
+                          <span className="compare-col-name">{etf.name}</span>
+                        </Link>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  <tr className="table-section-divider">
+                    <td colSpan={compareData.etfs.length + 1}>
+                      基本特性與最新市場報價
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">分類 / 掛牌市場</th>
+                    {compareData.etfs.map((etf) => (
+                      <td key={etf.ticker}>
+                        {etf.category_label} · {etf.exchange_label}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">配息頻率</th>
+                    {compareData.etfs.map((etf) => (
+                      <td key={etf.ticker}>{etf.dividend_frequency_label}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">最新收盤價 / 漲跌幅</th>
+                    {compareData.etfs.map((etf) => (
+                      <td key={etf.ticker}>
+                        <div>{formatPrice(etf.latest_price)}</div>
+                        <div className={getTaiwanTrendClass(etf.price_change)}>
+                          {formatSignedPct(etf.price_change_pct)}
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+
+                  <tr className="table-section-divider">
+                    <td colSpan={compareData.etfs.length + 1}>
+                      四大面向三級燈號
+                    </td>
+                  </tr>
+                  {DIMENSION_ORDER.map((dimKey) => (
+                    <tr key={dimKey}>
+                      <th scope="row">
+                        {compareData.etfs[0]?.evaluation[dimKey]?.title ?? dimKey}
+                      </th>
+                      {compareData.etfs.map((etf) => {
+                        const evalItem = etf.evaluation[dimKey];
+                        return (
+                          <td key={etf.ticker}>
+                            <BadgeLevel
+                              level={evalItem.level}
+                              label={evalItem.label}
+                            />
+                            <div
+                              style={{
+                                fontSize: "0.8rem",
+                                color: "var(--ink-secondary)",
+                                marginTop: "0.3rem",
+                              }}
+                            >
+                              {evalItem.metric_text}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+
+                  <tr className="table-section-divider">
+                    <td colSpan={compareData.etfs.length + 1}>
+                      單項量化指標比較（高亮標示該項領先）
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">總費用率（越低越佳）</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.lowest_expense,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatPct(etf.expense_ratio)}
+                          {best && <span className="leader-tag">最低</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">近一年年化殖利率</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.highest_yield,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatPct(etf.dividend_yield)}
+                          {best && <span className="leader-tag">最高</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">近一年參考報酬率</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.highest_return,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatSignedPct(etf.annual_return_1y)}
+                          {best && <span className="leader-tag">最高</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">近一年年化波動度（越低越穩）</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.lowest_volatility,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatPct(etf.volatility_1y)}
+                          {best && <span className="leader-tag">最低</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">基金規模</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.largest_aum,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatAum(etf.aum_billion)}
+                          {best && <span className="leader-tag">最大</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">日均成交量</th>
+                    {compareData.etfs.map((etf) => {
+                      const best = isLeader(
+                        compareData.highlights.highest_volume,
+                        etf.ticker
+                      );
+                      return (
+                        <td
+                          key={etf.ticker}
+                          className={best ? "leader-cell" : undefined}
+                        >
+                          {formatVolume(etf.avg_daily_volume)}
+                          {best && <span className="leader-tag">最高</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <th scope="row">追蹤指數</th>
+                    {compareData.etfs.map((etf) => (
+                      <td
+                        key={etf.ticker}
+                        style={{
+                          fontSize: "0.84rem",
+                          color: "var(--ink-secondary)",
+                        }}
+                      >
+                        {etf.tracking_index}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}

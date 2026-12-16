@@ -1,0 +1,182 @@
+from datetime import date, datetime, timezone as dt_timezone
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
+
+import requests
+from django.core.management import call_command
+from django.test import TestCase
+
+from mysite.models import ETF, PriceRecord
+from mysite.services.market_data import (
+    MarketDataError,
+    fetch_yahoo_chart,
+    parse_yahoo_chart,
+    update_single_etf,
+)
+
+
+def _ts(year, month, day):
+    return int(datetime(year, month, day, 5, 30, tzinfo=dt_timezone.utc).timestamp())
+
+
+def _sample_payload(include_adjclose=True, adjclose_values=None):
+    timestamps = [_ts(2026, 12, 10), _ts(2026, 12, 11), _ts(2026, 12, 14)]
+    indicators = {
+        "quote": [
+            {
+                "close": [190.0, 192.5, 195.5],
+                "volume": [12500000, 15000000, 18200000],
+            }
+        ]
+    }
+    if include_adjclose:
+        indicators["adjclose"] = [
+            {"adjclose": adjclose_values if adjclose_values is not None else [188.0, 190.5, 195.5]}
+        ]
+    return {
+        "chart": {
+            "result": [
+                {
+                    "meta": {
+                        "symbol": "0050.TW",
+                        "regularMarketPrice": 195.5,
+                    },
+                    "timestamp": timestamps,
+                    "indicators": indicators,
+                }
+            ],
+            "error": None,
+        }
+    }
+
+
+class MarketDataServiceTests(TestCase):
+    def _create_etf(self, ticker="0050", exchange=ETF.Exchange.TWSE):
+        return ETF.objects.create(
+            ticker=ticker,
+            name=f"測試 {ticker}",
+            category=ETF.Category.MARKET,
+            exchange=exchange,
+            issuer="測試投信",
+            tracking_index="測試指數",
+            dividend_frequency=ETF.DividendFrequency.SEMIANNUAL,
+            expense_ratio=Decimal("0.43"),
+            dividend_yield=Decimal("3.10"),
+            annual_return_1y=Decimal("20.00"),
+            volatility_1y=Decimal("18.00"),
+            aum_billion=Decimal("1000.00"),
+            avg_daily_volume=10000,
+            latest_price=Decimal("180.00"),
+            previous_close=Decimal("179.00"),
+            price_source=ETF.PriceSource.DEMO,
+            summary="摘要",
+            overview_md="內容",
+        )
+
+    def test_parse_yahoo_chart_valid_with_adjclose_and_lots(self):
+        records, latest, prev = parse_yahoo_chart(_sample_payload())
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[0]["trade_date"], date(2026, 12, 10))
+        self.assertEqual(records[0]["close_price"], Decimal("190.00"))
+        self.assertEqual(records[0]["adj_close_price"], Decimal("188.00"))
+        self.assertEqual(records[0]["volume"], 12500)
+        self.assertEqual(latest, Decimal("195.50"))
+        self.assertEqual(prev, Decimal("192.50"))
+
+    def test_parse_yahoo_chart_missing_or_zero_adjclose_falls_back_to_close(self):
+        records_missing, _, _ = parse_yahoo_chart(_sample_payload(include_adjclose=False))
+        self.assertEqual(records_missing[0]["adj_close_price"], Decimal("190.00"))
+
+        records_zero, _, _ = parse_yahoo_chart(
+            _sample_payload(include_adjclose=True, adjclose_values=[None, 0, 195.5])
+        )
+        self.assertEqual(records_zero[0]["adj_close_price"], Decimal("190.00"))
+        self.assertEqual(records_zero[1]["adj_close_price"], Decimal("192.50"))
+        self.assertEqual(records_zero[2]["adj_close_price"], Decimal("195.50"))
+
+    def test_parse_yahoo_chart_malformed_raises(self):
+        for bad in [{}, {"chart": {}}, {"chart": {"result": [], "error": {"code": "Not Found"}}}]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(MarketDataError):
+                    parse_yahoo_chart(bad)
+
+    def test_fetch_yahoo_chart_network_and_http_errors_raise(self):
+        mock_session = MagicMock()
+        mock_session.get.side_effect = requests.Timeout("timed out")
+        with self.assertRaises(MarketDataError):
+            fetch_yahoo_chart("0050.TW", session=mock_session)
+
+        mock_session.get.side_effect = requests.ConnectionError("refused")
+        with self.assertRaises(MarketDataError):
+            fetch_yahoo_chart("0050.TW", session=mock_session)
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 503
+        mock_session.get.side_effect = None
+        mock_session.get.return_value = mock_resp
+        with self.assertRaises(MarketDataError):
+            fetch_yahoo_chart("0050.TW", session=mock_session)
+
+        mock_resp.status_code = 200
+        mock_resp.json.side_effect = ValueError("bad json")
+        with self.assertRaises(MarketDataError):
+            fetch_yahoo_chart("0050.TW", session=mock_session)
+
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_update_single_etf_purges_demo_and_preserves_older_live(self, mock_fetch):
+        mock_fetch.return_value = _sample_payload()
+        etf = self._create_etf()
+        # Existing demo row (should be purged)
+        PriceRecord.objects.create(
+            etf=etf,
+            trade_date=date(2026, 12, 9),
+            close_price=Decimal("180.00"),
+            adj_close_price=Decimal("180.00"),
+            volume=5000,
+            is_demo=True,
+        )
+        # Existing older live row (should be preserved)
+        PriceRecord.objects.create(
+            etf=etf,
+            trade_date=date(2026, 9, 1),
+            close_price=Decimal("175.00"),
+            adj_close_price=Decimal("173.00"),
+            volume=9000,
+            is_demo=False,
+        )
+
+        count = update_single_etf(etf)
+        self.assertEqual(count, 3)
+
+        etf.refresh_from_db()
+        self.assertEqual(etf.price_source, ETF.PriceSource.LIVE)
+        self.assertEqual(etf.latest_price, Decimal("195.50"))
+        self.assertEqual(etf.previous_close, Decimal("192.50"))
+        self.assertIsNotNone(etf.price_updated_at)
+
+        self.assertEqual(etf.price_records.filter(is_demo=True).count(), 0)
+        self.assertEqual(etf.price_records.filter(is_demo=False).count(), 4)
+        self.assertTrue(
+            etf.price_records.filter(trade_date=date(2026, 9, 1), is_demo=False).exists()
+        )
+
+    @patch("mysite.management.commands.update_etf_prices.time.sleep", return_value=None)
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_command_continues_on_single_etf_failure(self, mock_fetch, _mock_sleep):
+        etf1 = self._create_etf(ticker="0050", exchange=ETF.Exchange.TWSE)
+        etf2 = self._create_etf(ticker="00679B", exchange=ETF.Exchange.TPEX)
+
+        def side_effect(symbol, session=None):
+            if symbol == "0050.TW":
+                raise MarketDataError("simulated upstream failure")
+            return _sample_payload()
+
+        mock_fetch.side_effect = side_effect
+
+        call_command("update_etf_prices")
+
+        etf1.refresh_from_db()
+        etf2.refresh_from_db()
+        self.assertEqual(etf1.price_source, ETF.PriceSource.DEMO)
+        self.assertEqual(etf2.price_source, ETF.PriceSource.LIVE)
+        self.assertEqual(etf2.latest_price, Decimal("195.50"))

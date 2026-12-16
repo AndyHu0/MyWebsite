@@ -1,0 +1,113 @@
+:root {
+  /* Core "溫暖的一頁紙" Palette */
+  --bg-paper: #FAF9F5;
+  --bg-surface: #EFE9DE;
+  --bg-card: #FFFFFF;
+  --bg-card-subtle: #F6F3EC;
+  --border-subtle: #E3DDD1;
+  --border-strong: #D2C9B8;
+
+  /* Ink & Muted Typography */
+  --ink-primary: #141413;
+  --ink-secondary: #5C5A54;
+  --ink-muted: #7C7970;
+
+  /* Terracotta Accent (use with restraint) */
+  --accent-terracotta: #CC785C;
+  --accent-terracotta-hover: #B86549;
+  --accent-terracotta-soft: #F7EAE4;
+
+  /* Dark Showcase Panel */
+  --dark-panel-bg: #181715;
+  --dark-panel-surface: #23211E;
+  --dark-panel-text: #FAF9F5;
+  --dark-panel-muted: #B6B0A4;
+  --dark-panel-grid: #2E2C28;
+
+  /* 3-Tier Traffic Light Badges (harmonized warm tones) */
+  --badge-good-text: #2D6A4F;
+  --badge-good-bg: #E6F2EC;
+  --badge-good-dot: #2D6A4F;
+
+  --badge-moderate-text: #8A5A00;
+  --badge-moderate-bg: #FBF3DF;
+  --badge-moderate-dot: #B07D16;
+
+  --badge-caution-text: #A63D2F;
+  --badge-caution-bg: #FBEAE7;
+  --badge-caution-dot: #C24B3B;
+
+  /* Taiwan Stock Market Convention: Red = Up, Green = Down */
+  --tw-up: #B83B2A;
+  --tw-down: #2A6F4E;
+  --tw-flat: #5C5A54;
+
+  /* Typography */
+  --font-serif: "Noto Serif TC", Georgia, "Times New Roman", serif;
+  --font-sans: "Noto Sans TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Radii & Shadows */
+  --radius-btn: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --shadow-card: 0 1px 2px rgba(20, 20, 19, 0.04), 0 6px 20px rgba(20, 20, 19, 0.03);
+  --shadow-float: 0 12px 32px rgba(20, 20, 19, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-up {
+  color: var(--tw-up);
+}
+
+.trend-down {
+  color: var(--tw-down);
+}
+
+.trend-flat {
+  color: var(--tw-flat);
+}

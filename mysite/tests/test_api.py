@@ -1,0 +1,174 @@
+from datetime import date
+from decimal import Decimal
+
+from django.core.management import call_command
+from django.test import TestCase
+
+from mysite.models import ETF, PriceRecord
+
+
+class ETFAPITests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_etfs")
+
+    def test_etf_list_returns_200_json_and_rejects_post(self):
+        resp = self.client.get("/api/etfs/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/json", resp["Content-Type"])
+        data = resp.json()
+        self.assertIn("etfs", data)
+        self.assertIn("criteria", data)
+        self.assertIn("last_updated_at", data)
+        self.assertEqual(len(data["etfs"]), 8)
+
+        first = data["etfs"][0]
+        self.assertIsInstance(first["expense_ratio"], float)
+        self.assertIsInstance(first["dividend_yield"], float)
+        self.assertIsInstance(first["aum_billion"], float)
+        self.assertIsInstance(first["avg_daily_volume"], int)
+        self.assertEqual(
+            set(first["evaluation"].keys()),
+            {"cost", "dividend", "performance", "liquidity"},
+        )
+        for forbidden in ("total_score", "score", "rank"):
+            self.assertNotIn(forbidden, first)
+            self.assertNotIn(forbidden, first["evaluation"])
+
+        # Reject non-GET
+        post_resp = self.client.post("/api/etfs/")
+        self.assertEqual(post_resp.status_code, 405)
+
+    def test_etf_list_optional_filters(self):
+        resp = self.client.get("/api/etfs/?category=bond")
+        self.assertEqual(resp.status_code, 200)
+        tickers = [e["ticker"] for e in resp.json()["etfs"]]
+        self.assertEqual(tickers, ["00679B"])
+
+        resp_q = self.client.get("/api/etfs/?q=0050")
+        self.assertEqual(resp_q.status_code, 200)
+        tickers_q = [e["ticker"] for e in resp_q.json()["etfs"]]
+        self.assertEqual(tickers_q, ["0050"])
+
+    def test_etf_detail_returns_200_sanitized_html_and_404(self):
+        etf = ETF.objects.get(ticker="0050")
+        etf.overview_md = (
+            "## 安全測試\n\n"
+            "<script>alert('xss')</script>"
+            '<img src="https://example.com/a.png" onerror="alert(1)" />'
+            '[bad](javascript:alert(2))'
+        )
+        etf.save(update_fields=["overview_md"])
+
+        resp = self.client.get("/api/etfs/0050/")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["etf"]["ticker"], "0050")
+        self.assertIn("overview_html", data)
+        self.assertIn("price_history", data)
+        self.assertIn("criteria", data)
+        self.assertGreaterEqual(len(data["price_history"]), 55)
+
+        html = data["overview_html"]
+        self.assertNotIn("<script", html.lower())
+        self.assertNotIn("onerror", html.lower())
+        self.assertNotIn("javascript:", html.lower())
+
+        # Case-insensitive lookup
+        resp_lower = self.client.get("/api/etfs/00679b/")
+        self.assertEqual(resp_lower.status_code, 200)
+        self.assertEqual(resp_lower.json()["etf"]["ticker"], "00679B")
+
+        # Nonexistent ticker -> 404 JSON
+        resp_404 = self.client.get("/api/etfs/9999/")
+        self.assertEqual(resp_404.status_code, 404)
+        self.assertIn("application/json", resp_404["Content-Type"])
+        self.assertIn("error", resp_404.json())
+
+    def test_compare_valid_adj_close_normalization_and_highlights(self):
+        # Set explicit adj_close_price on 0050 & 00878 for exact verification
+        e1 = ETF.objects.get(ticker="0050")
+        e2 = ETF.objects.get(ticker="00878")
+        PriceRecord.objects.filter(etf__in=[e1, e2]).delete()
+        d1, d2 = date(2026, 12, 10), date(2026, 12, 11)
+        PriceRecord.objects.create(
+            etf=e1,
+            trade_date=d1,
+            close_price=Decimal("200.00"),
+            adj_close_price=Decimal("100.00"),
+            volume=10000,
+        )
+        PriceRecord.objects.create(
+            etf=e1,
+            trade_date=d2,
+            close_price=Decimal("200.00"),
+            adj_close_price=Decimal("110.00"),
+            volume=10000,
+        )
+        PriceRecord.objects.create(
+            etf=e2,
+            trade_date=d1,
+            close_price=Decimal("20.00"),
+            adj_close_price=Decimal("0.00"),  # fallback to close_price=20
+            volume=20000,
+        )
+        PriceRecord.objects.create(
+            etf=e2,
+            trade_date=d2,
+            close_price=Decimal("21.00"),
+            adj_close_price=Decimal("21.00"),
+            volume=20000,
+        )
+
+        resp = self.client.get("/api/etfs/compare/?tickers=0050,00878")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual([e["ticker"] for e in data["etfs"]], ["0050", "00878"])
+        self.assertEqual(data["common_dates"], ["2026-12-10", "2026-12-11"])
+
+        series = {s["ticker"]: s["points"] for s in data["normalized_series"]}
+        self.assertEqual(series["0050"][0]["pct"], 0.0)
+        self.assertEqual(series["0050"][1]["pct"], 10.0)
+        self.assertEqual(series["00878"][0]["pct"], 0.0)
+        self.assertEqual(series["00878"][1]["pct"], 5.0)
+
+        highlights = data["highlights"]
+        self.assertEqual(highlights["lowest_expense"], ["00878"])
+        self.assertEqual(highlights["highest_yield"], ["00878"])
+        self.assertEqual(highlights["highest_return"], ["0050"])
+        self.assertEqual(highlights["lowest_volatility"], ["00878"])
+        self.assertEqual(highlights["largest_aum"], ["0050"])
+        self.assertEqual(highlights["highest_volume"], ["00878"])
+
+    def test_compare_validation_edge_cases(self):
+        # Case-insensitive works
+        resp_ci = self.client.get("/api/etfs/compare/?tickers=00679b,0050")
+        self.assertEqual(resp_ci.status_code, 200)
+        self.assertEqual([e["ticker"] for e in resp_ci.json()["etfs"]], ["00679B", "0050"])
+
+        # Duplicate -> fewer than 2 unique -> 400
+        self.assertEqual(
+            self.client.get("/api/etfs/compare/?tickers=0050,0050").status_code, 400
+        )
+        # Missing param or 1 ticker -> 400
+        self.assertEqual(self.client.get("/api/etfs/compare/").status_code, 400)
+        self.assertEqual(
+            self.client.get("/api/etfs/compare/?tickers=0050").status_code, 400
+        )
+        # More than 4 tickers -> 400
+        self.assertEqual(
+            self.client.get(
+                "/api/etfs/compare/?tickers=0050,006208,0056,00878,00919"
+            ).status_code,
+            400,
+        )
+        # Nonexistent ticker -> 400
+        self.assertEqual(
+            self.client.get("/api/etfs/compare/?tickers=0050,XXXX").status_code, 400
+        )
+
+    def test_unknown_api_endpoint_returns_404_json(self):
+        resp = self.client.get("/api/unknown/endpoint/")
+        self.assertEqual(resp.status_code, 404)
+        self.assertIn("application/json", resp["Content-Type"])
+        self.assertIn("error", resp.json())

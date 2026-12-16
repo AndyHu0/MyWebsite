@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useRef } from "react";
+import {
+  CategoryScale,
+  Chart,
+  Filler,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from "chart.js";
+import type { PricePoint } from "../types/etf";
+import { formatPrice, formatSignedPct } from "../utils/format";
+
+Chart.register(
+  LineController,
+  LineElement,
+  PointElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Legend,
+  Filler
+);
+
+interface PriceChartProps {
+  ticker: string;
+  name: string;
+  history: PricePoint[];
+  priceSourceLabel: string;
+}
+
+export function PriceChart({
+  ticker,
+  name,
+  history,
+  priceSourceLabel,
+}: PriceChartProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const stats = useMemo(() => {
+    if (history.length === 0) {
+      return null;
+    }
+    const closes = history.map((p) => p.close);
+    const high = Math.max(...closes);
+    const low = Math.min(...closes);
+    const first = closes[0];
+    const last = closes[closes.length - 1];
+    const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
+    return {
+      high,
+      low,
+      changePct,
+      startDate: history[0].date,
+      endDate: history[history.length - 1].date,
+    };
+  }, [history]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || history.length === 0) {
+      return;
+    }
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return;
+    }
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+    gradient.addColorStop(0, "rgba(204, 120, 92, 0.28)");
+    gradient.addColorStop(1, "rgba(204, 120, 92, 0.0)");
+
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: history.map((p) => p.date),
+        datasets: [
+          {
+            label: `${ticker} 收盤價 (TWD)`,
+            data: history.map((p) => p.close),
+            borderColor: "#CC785C",
+            backgroundColor: gradient,
+            borderWidth: 2.2,
+            fill: true,
+            tension: 0.18,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: "#FAF9F5",
+            pointHoverBorderColor: "#CC785C",
+            pointHoverBorderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: "index",
+          intersect: false,
+        },
+        plugins: {
+          legend: {
+            display: false,
+          },
+          tooltip: {
+            backgroundColor: "#23211E",
+            titleColor: "#FAF9F5",
+            bodyColor: "#E6DFD3",
+            borderColor: "#3D3A34",
+            borderWidth: 1,
+            padding: 10,
+            callbacks: {
+              label(context) {
+                const value = context.parsed.y;
+                if (value === null || value === undefined) {
+                  return "";
+                }
+                return ` 收盤價：$${value.toFixed(2)} TWD`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: {
+              color: "#2E2C28",
+            },
+            ticks: {
+              color: "#B6B0A4",
+              maxTicksLimit: 7,
+              font: {
+                size: 11,
+              },
+            },
+          },
+          y: {
+            grid: {
+              color: "#2E2C28",
+            },
+            ticks: {
+              color: "#B6B0A4",
+              font: {
+                size: 11,
+              },
+              callback(value) {
+                return `$${Number(value).toFixed(1)}`;
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return () => {
+      chart.destroy();
+    };
+  }, [history, ticker]);
+
+  return (
+    <section className="dark-chart-panel" aria-label="近三個月收盤價走勢圖">
+      <div className="dark-chart-header">
+        <div>
+          <h2 className="dark-chart-title">
+            {ticker} {name} — 近 3 個月收盤價走勢
+          </h2>
+          <p className="dark-chart-subtitle tabular-nums">
+            {stats
+              ? `資料區間：${stats.startDate} ～ ${stats.endDate}（${history.length} 個交易日・${priceSourceLabel}）`
+              : "尚無歷史價格資料"}
+          </p>
+        </div>
+
+        {stats && (
+          <div className="dark-chart-stats tabular-nums">
+            <div className="dark-stat">
+              <span className="dark-stat-label">區間最高</span>
+              <span className="dark-stat-value">{formatPrice(stats.high)}</span>
+            </div>
+            <div className="dark-stat">
+              <span className="dark-stat-label">區間最低</span>
+              <span className="dark-stat-value">{formatPrice(stats.low)}</span>
+            </div>
+            <div className="dark-stat">
+              <span className="dark-stat-label">3 個月漲跌幅</span>
+              <span
+                className={`dark-stat-value ${
+                  stats.changePct > 0
+                    ? "dark-stat-value--up"
+                    : stats.changePct < 0
+                    ? "dark-stat-value--down"
+                    : ""
+                }`}
+              >
+                {formatSignedPct(stats.changePct)}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {history.length === 0 ? (
+        <p className="dark-chart-subtitle">目前沒有可顯示的歷史收盤價紀錄。</p>
+      ) : (
+        <div className="chart-canvas-wrap">
+          <canvas ref={canvasRef} />
+        </div>
+      )}
+    </section>
+  );
+}

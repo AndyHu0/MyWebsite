@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="180" height="48" viewBox="0 0 180 48" role="img" aria-label="我的部落格">
-  <rect width="48" height="48" rx="10" fill="#0d5c63" />
-  <text x="24" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#ffffff">m</text>
-  <text x="60" y="23" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#17333a">mblog</text>
-  <text x="60" y="40" font-family="system-ui, 'Noto Sans TC', sans-serif" font-size="12" fill="#4f6d73">我的部落格</text>
-</svg>

@@ -8,3 +8,6 @@ db.sqlite3
 staticfiles/
 media/
 .DS_Store
+frontend/node_modules/
+*.tsbuildinfo
+update_prices.log

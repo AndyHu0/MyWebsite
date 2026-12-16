@@ -1,10 +1,14 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import views
 
 app_name = "mysite"
 
 urlpatterns = [
-    path("", views.homepage, name="home"),
-    path("post/<slug:slug>/", views.post_detail, name="post-detail"),
+    path("api/etfs/", views.api_etf_list, name="api-etf-list"),
+    path("api/etfs/compare/", views.api_etf_compare, name="api-etf-compare"),
+    path("api/etfs/<str:ticker>/", views.api_etf_detail, name="api-etf-detail"),
+    re_path(r"^api(?:/.*)?$", views.api_not_found, name="api-not-found"),
+    path("assets/<path:path>", views.spa_asset, name="spa-asset"),
+    re_path(r"^(?!api(?:/|$)|admin(?:/|$)|static(?:/|$)).*$", views.spa_index, name="spa-index"),
 ]
