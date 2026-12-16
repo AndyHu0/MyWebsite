@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -159,6 +159,85 @@ class MarketDataServiceTests(TestCase):
         self.assertTrue(
             etf.price_records.filter(trade_date=date(2026, 9, 1), is_demo=False).exists()
         )
+
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_update_single_etf_computes_above_ma20_when_20_records_exist(
+        self, mock_fetch
+    ):
+        start = date(2026, 11, 1)
+        dates = [start + timedelta(days=i) for i in range(25)]
+        timestamps = [_ts(d.year, d.month, d.day) for d in dates]
+
+        # Rising series: latest close (124.0) >= 20-day MA (~114.5) -> above_ma20 = True
+        closes_up = [100.0 + i for i in range(25)]
+        payload_up = {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {"symbol": "0050.TW", "regularMarketPrice": 124.0},
+                        "timestamp": timestamps,
+                        "indicators": {
+                            "quote": [
+                                {
+                                    "close": closes_up,
+                                    "volume": [10000000] * 25,
+                                }
+                            ],
+                            "adjclose": [{"adjclose": closes_up}],
+                        },
+                    }
+                ],
+                "error": None,
+            }
+        }
+        etf = self._create_etf(ticker="0050")
+        etf.above_ma20 = False
+        etf.save(update_fields=["above_ma20"])
+
+        mock_fetch.return_value = payload_up
+        update_single_etf(etf)
+        etf.refresh_from_db()
+        self.assertTrue(etf.above_ma20)
+
+        # Falling series: latest close (76.0) < 20-day MA (~85.5) -> above_ma20 = False
+        closes_down = [100.0 - i for i in range(25)]
+        payload_down = {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {"symbol": "0050.TW", "regularMarketPrice": 76.0},
+                        "timestamp": timestamps,
+                        "indicators": {
+                            "quote": [
+                                {
+                                    "close": closes_down,
+                                    "volume": [10000000] * 25,
+                                }
+                            ],
+                            "adjclose": [{"adjclose": closes_down}],
+                        },
+                    }
+                ],
+                "error": None,
+            }
+        }
+        mock_fetch.return_value = payload_down
+        update_single_etf(etf)
+        etf.refresh_from_db()
+        self.assertFalse(etf.above_ma20)
+
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_update_single_etf_keeps_above_ma20_when_fewer_than_20_records(
+        self, mock_fetch
+    ):
+        mock_fetch.return_value = _sample_payload()
+        etf = self._create_etf(ticker="0051")
+        etf.above_ma20 = False
+        etf.save(update_fields=["above_ma20"])
+
+        update_single_etf(etf)
+        etf.refresh_from_db()
+        self.assertFalse(etf.above_ma20)
 
     @patch("mysite.management.commands.update_etf_prices.time.sleep", return_value=None)
     @patch("mysite.services.market_data.fetch_yahoo_chart")

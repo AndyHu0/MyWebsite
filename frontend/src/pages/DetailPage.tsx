@@ -10,9 +10,11 @@ import {
   formatDateTime,
   formatPct,
   formatPrice,
+  formatSignedLots,
   formatSignedNumber,
   formatSignedPct,
   formatVolume,
+  getMacroOutlookLevel,
   getTaiwanTrendClass,
 } from "../utils/format";
 
@@ -179,6 +181,38 @@ export function DetailPage({
               {formatAum(etf.aum_billion)} / {formatVolume(etf.avg_daily_volume)}
             </span>
           </div>
+          <div className="fact-cell">
+            <span className="fact-label">近 5 日法人買賣超</span>
+            <span
+              className={`fact-value ${getTaiwanTrendClass(
+                etf.institutional_net_buy_5d
+              )}`}
+            >
+              {formatSignedLots(etf.institutional_net_buy_5d)}
+            </span>
+          </div>
+          <div className="fact-cell">
+            <span className="fact-label">20 日月線狀態</span>
+            <span
+              className={`fact-value ${
+                etf.above_ma20 ? "trend-up" : "trend-down"
+              }`}
+            >
+              {etf.above_ma20 ? "站上 20MA" : "跌破 20MA"}
+            </span>
+          </div>
+          <div className="fact-cell fact-cell--wide">
+            <span className="fact-label">環境面狀態</span>
+            <div className="fact-macro-row">
+              <BadgeLevel
+                level={getMacroOutlookLevel(etf.macro_outlook)}
+                label={etf.macro_outlook_label}
+              />
+              {etf.macro_summary && (
+                <span className="fact-macro-summary">{etf.macro_summary}</span>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -190,9 +224,11 @@ export function DetailPage({
       />
 
       <section aria-label="四大面向三級燈號判定">
-        <h2 className="section-heading">四大面向三級燈號判定</h2>
+        <h2 className="section-heading">
+          四大面向三級燈號判定（基本面・籌碼面・技術面・環境面）
+        </h2>
         <p className="section-subcopy">
-          每個面向獨立判定為優良、適中或留意，完整公開門檻依據，不計算單一總分。
+          從基本面、籌碼面、技術面與環境面各自獨立判定為優良、適中或留意，完整公開門檻依據，不計算單一總分。
         </p>
 
         <div className="dimensions-grid">

@@ -69,6 +69,26 @@ class ETFModelTests(TestCase):
         self.assertEqual(etf_zero.price_change, Decimal("100.00"))
         self.assertIsNone(etf_zero.price_change_pct)
 
+    def test_new_evaluation_fields_defaults_and_display(self):
+        etf = self._create_etf(ticker="0053")
+        self.assertEqual(etf.institutional_net_buy_5d, 0)
+        self.assertTrue(etf.above_ma20)
+        self.assertEqual(etf.macro_outlook, ETF.MacroOutlook.NEUTRAL)
+        self.assertEqual(etf.get_macro_outlook_display(), "中性")
+        self.assertEqual(etf.macro_summary, "")
+
+        etf_fav = self._create_etf(
+            ticker="0054",
+            institutional_net_buy_5d=-2500,
+            above_ma20=False,
+            macro_outlook=ETF.MacroOutlook.HEADWIND,
+            macro_summary="利率上行造成短線逆風",
+        )
+        self.assertEqual(etf_fav.institutional_net_buy_5d, -2500)
+        self.assertFalse(etf_fav.above_ma20)
+        self.assertEqual(etf_fav.get_macro_outlook_display(), "逆風")
+        self.assertEqual(etf_fav.macro_summary, "利率上行造成短線逆風")
+
     def test_price_record_unique_constraint(self):
         etf = self._create_etf()
         PriceRecord.objects.create(
@@ -112,6 +132,46 @@ class SeedETFsCommandTests(TestCase):
             self.assertGreaterEqual(records.count(), 55)
             self.assertIsNotNone(etf.latest_price)
             self.assertIsNotNone(etf.previous_close)
+            self.assertIn(
+                etf.macro_outlook,
+                {
+                    ETF.MacroOutlook.FAVORABLE,
+                    ETF.MacroOutlook.NEUTRAL,
+                    ETF.MacroOutlook.HEADWIND,
+                },
+            )
+            self.assertTrue(etf.macro_summary.strip())
+
+        outlooks = set(ETF.objects.values_list("macro_outlook", flat=True))
+        self.assertEqual(
+            outlooks,
+            {
+                ETF.MacroOutlook.FAVORABLE,
+                ETF.MacroOutlook.NEUTRAL,
+                ETF.MacroOutlook.HEADWIND,
+            },
+        )
+        above_flags = set(ETF.objects.values_list("above_ma20", flat=True))
+        self.assertEqual(above_flags, {True, False})
+        net_buys = list(ETF.objects.values_list("institutional_net_buy_5d", flat=True))
+        self.assertTrue(any(v > 0 for v in net_buys))
+        self.assertTrue(any(v < 0 for v in net_buys))
+
+    def test_seed_etfs_updates_new_fields_on_existing_demo_etf(self):
+        call_command("seed_etfs")
+        etf_0050 = ETF.objects.get(ticker="0050")
+        etf_0050.institutional_net_buy_5d = 0
+        etf_0050.above_ma20 = False
+        etf_0050.macro_outlook = ETF.MacroOutlook.NEUTRAL
+        etf_0050.macro_summary = ""
+        etf_0050.save()
+
+        call_command("seed_etfs")
+        etf_0050.refresh_from_db()
+        self.assertGreater(etf_0050.institutional_net_buy_5d, 0)
+        self.assertTrue(etf_0050.above_ma20)
+        self.assertEqual(etf_0050.macro_outlook, ETF.MacroOutlook.FAVORABLE)
+        self.assertTrue(etf_0050.macro_summary.strip())
 
     def test_seed_etfs_idempotent_and_protects_live_etf(self):
         call_command("seed_etfs")

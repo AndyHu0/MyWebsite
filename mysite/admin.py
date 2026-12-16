@@ -21,9 +21,19 @@ class ETFAdmin(admin.ModelAdmin):
         "expense_ratio",
         "dividend_yield",
         "aum_billion",
+        "institutional_net_buy_5d",
+        "above_ma20",
+        "macro_outlook",
         "price_source",
         "price_updated_at",
     )
-    search_fields = ("ticker", "name", "issuer", "tracking_index")
-    list_filter = ("category", "exchange", "dividend_frequency", "price_source")
+    search_fields = ("ticker", "name", "issuer", "tracking_index", "macro_summary")
+    list_filter = (
+        "category",
+        "exchange",
+        "dividend_frequency",
+        "above_ma20",
+        "macro_outlook",
+        "price_source",
+    )
     inlines = [PriceRecordInline]

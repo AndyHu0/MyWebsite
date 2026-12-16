@@ -27,9 +27,18 @@ class ETFAPITests(TestCase):
         self.assertIsInstance(first["dividend_yield"], float)
         self.assertIsInstance(first["aum_billion"], float)
         self.assertIsInstance(first["avg_daily_volume"], int)
+        self.assertIsInstance(first["institutional_net_buy_5d"], int)
+        self.assertIsInstance(first["above_ma20"], bool)
+        self.assertIn(first["macro_outlook"], {"favorable", "neutral", "headwind"})
+        self.assertIn(first["macro_outlook_label"], {"順風", "中性", "逆風"})
+        self.assertIsInstance(first["macro_summary"], str)
         self.assertEqual(
             set(first["evaluation"].keys()),
-            {"cost", "dividend", "performance", "liquidity"},
+            {"fundamental", "chips", "technical", "macro"},
+        )
+        self.assertEqual(
+            set(data["criteria"].keys()),
+            {"fundamental", "chips", "technical", "macro"},
         )
         for forbidden in ("total_score", "score", "rank"):
             self.assertNotIn(forbidden, first)
@@ -64,6 +73,15 @@ class ETFAPITests(TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["etf"]["ticker"], "0050")
+        self.assertEqual(
+            set(data["etf"]["evaluation"].keys()),
+            {"fundamental", "chips", "technical", "macro"},
+        )
+        self.assertIn("institutional_net_buy_5d", data["etf"])
+        self.assertIn("above_ma20", data["etf"])
+        self.assertIn("macro_outlook", data["etf"])
+        self.assertIn("macro_outlook_label", data["etf"])
+        self.assertIn("macro_summary", data["etf"])
         self.assertIn("overview_html", data)
         self.assertIn("price_history", data)
         self.assertIn("criteria", data)

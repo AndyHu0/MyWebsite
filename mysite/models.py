@@ -25,6 +25,11 @@ class ETF(models.Model):
         DEMO = "demo", "示範資料"
         LIVE = "live", "實盤報價"
 
+    class MacroOutlook(models.TextChoices):
+        FAVORABLE = "favorable", "順風"
+        NEUTRAL = "neutral", "中性"
+        HEADWIND = "headwind", "逆風"
+
     ticker = models.CharField("代號", max_length=12, unique=True)
     name = models.CharField("名稱", max_length=100)
     category = models.CharField("分類", max_length=20, choices=Category.choices)
@@ -50,6 +55,17 @@ class ETF(models.Model):
         "基金規模 (億元)", max_digits=8, decimal_places=2
     )
     avg_daily_volume = models.PositiveIntegerField("日均成交量 (張)")
+    institutional_net_buy_5d = models.IntegerField("近 5 日三大法人買賣超 (張)", default=0)
+    above_ma20 = models.BooleanField("站上 20 日月線", default=True)
+    macro_outlook = models.CharField(
+        "環境面展望",
+        max_length=12,
+        choices=MacroOutlook.choices,
+        default=MacroOutlook.NEUTRAL,
+    )
+    macro_summary = models.CharField(
+        "總經與產業環境簡評", max_length=200, default="", blank=True
+    )
     latest_price = models.DecimalField(
         "最新市場價 (台幣)", max_digits=8, decimal_places=2, null=True, blank=True
     )

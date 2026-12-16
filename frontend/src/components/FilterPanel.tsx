@@ -23,10 +23,10 @@ const CATEGORY_OPTIONS: { value: "all" | EtfCategory; label: string }[] = [
 ];
 
 const GOOD_DIMENSION_TOGGLES: { key: DimensionKey; label: string }[] = [
-  { key: "cost", label: "費用優良" },
-  { key: "dividend", label: "配息優良" },
-  { key: "performance", label: "績效優良" },
-  { key: "liquidity", label: "流動性優良" },
+  { key: "fundamental", label: "基本面優良" },
+  { key: "chips", label: "籌碼面優良" },
+  { key: "technical", label: "技術面優良" },
+  { key: "macro", label: "環境面優良" },
 ];
 
 export function FilterPanel({

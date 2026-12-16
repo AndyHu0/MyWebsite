@@ -1,4 +1,6 @@
-export type DimensionKey = "cost" | "dividend" | "performance" | "liquidity";
+export type DimensionKey = "fundamental" | "chips" | "technical" | "macro";
+
+export type MacroOutlook = "favorable" | "neutral" | "headwind";
 
 export type EvaluationLevel = "good" | "moderate" | "caution";
 
@@ -40,6 +42,11 @@ export interface EtfItem {
   volatility_1y: number;
   aum_billion: number;
   avg_daily_volume: number;
+  institutional_net_buy_5d: number;
+  above_ma20: boolean;
+  macro_outlook: MacroOutlook;
+  macro_outlook_label: string;
+  macro_summary: string;
   latest_price: number | null;
   previous_close: number | null;
   price_change: number | null;
@@ -100,8 +107,8 @@ export interface EtfCompareResponse {
 }
 
 export const DIMENSION_ORDER: DimensionKey[] = [
-  "cost",
-  "dividend",
-  "performance",
-  "liquidity",
+  "fundamental",
+  "chips",
+  "technical",
+  "macro",
 ];

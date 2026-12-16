@@ -13,10 +13,10 @@ function makeEtf(
   }
 ): EtfItem {
   const levels = {
-    cost: "moderate" as EvaluationLevel,
-    dividend: "moderate" as EvaluationLevel,
-    performance: "good" as EvaluationLevel,
-    liquidity: "good" as EvaluationLevel,
+    fundamental: "moderate" as EvaluationLevel,
+    chips: "moderate" as EvaluationLevel,
+    technical: "good" as EvaluationLevel,
+    macro: "good" as EvaluationLevel,
     ...overrides.levels,
   };
 
@@ -43,6 +43,11 @@ function makeEtf(
     volatility_1y: overrides.volatility_1y ?? 18.0,
     aum_billion: overrides.aum_billion ?? 1000,
     avg_daily_volume: overrides.avg_daily_volume ?? 10000,
+    institutional_net_buy_5d: overrides.institutional_net_buy_5d ?? 1200,
+    above_ma20: overrides.above_ma20 ?? true,
+    macro_outlook: overrides.macro_outlook ?? "favorable",
+    macro_outlook_label: overrides.macro_outlook_label ?? "順風",
+    macro_summary: overrides.macro_summary ?? "總經與產業景氣正向支撐",
     latest_price: overrides.latest_price ?? 100,
     previous_close: overrides.previous_close ?? 99,
     price_change: overrides.price_change ?? 1,
@@ -53,41 +58,41 @@ function makeEtf(
     summary: overrides.summary ?? "摘要文字",
     analyst_note: overrides.analyst_note ?? "",
     evaluation: {
-      cost: {
-        key: "cost",
-        title: "費用效率",
-        level: levels.cost,
-        label: labelMap[levels.cost],
-        metric_text: "0.43%",
-        rule_text: "<= 0.35%",
-        reason: "費用說明",
+      fundamental: {
+        key: "fundamental",
+        title: "基本面",
+        level: levels.fundamental,
+        label: labelMap[levels.fundamental],
+        metric_text: "費用 0.43%｜規模 1,000 億",
+        rule_text: "費用率低且規模充足",
+        reason: "基本面說明",
       },
-      dividend: {
-        key: "dividend",
-        title: "配息能力",
-        level: levels.dividend,
-        label: labelMap[levels.dividend],
-        metric_text: "3.20%",
-        rule_text: ">= 5.00%",
-        reason: "配息說明",
+      chips: {
+        key: "chips",
+        title: "籌碼面",
+        level: levels.chips,
+        label: labelMap[levels.chips],
+        metric_text: "法人 +1,200 張｜日均 10,000 張",
+        rule_text: "近 5 日三大法人買超且量能充足",
+        reason: "籌碼面說明",
       },
-      performance: {
-        key: "performance",
-        title: "績效與波動",
-        level: levels.performance,
-        label: labelMap[levels.performance],
-        metric_text: "25.0%",
-        rule_text: ">= 10%",
-        reason: "績效說明",
+      technical: {
+        key: "technical",
+        title: "技術面",
+        level: levels.technical,
+        label: labelMap[levels.technical],
+        metric_text: "站上 20MA｜年報酬 +25.0%",
+        rule_text: "站上 20 日月線且趨勢偏多",
+        reason: "技術面說明",
       },
-      liquidity: {
-        key: "liquidity",
-        title: "規模與流動性",
-        level: levels.liquidity,
-        label: labelMap[levels.liquidity],
-        metric_text: "1000億",
-        rule_text: ">= 300億",
-        reason: "流動性說明",
+      macro: {
+        key: "macro",
+        title: "環境面",
+        level: levels.macro,
+        label: labelMap[levels.macro],
+        metric_text: "順風",
+        rule_text: "總經與產業景氣處於順風",
+        reason: "環境面說明",
       },
     },
   };
@@ -104,7 +109,7 @@ const SAMPLE_ETFS: EtfItem[] = [
     annual_return_1y: 28.5,
     volatility_1y: 18.4,
     aum_billion: 4200,
-    levels: { cost: "moderate", dividend: "moderate", performance: "good", liquidity: "good" },
+    levels: { fundamental: "moderate", chips: "moderate", technical: "good", macro: "good" },
   }),
   makeEtf({
     ticker: "006208",
@@ -117,7 +122,7 @@ const SAMPLE_ETFS: EtfItem[] = [
     annual_return_1y: 29.1,
     volatility_1y: 18.2,
     aum_billion: 1850,
-    levels: { cost: "good", dividend: "moderate", performance: "good", liquidity: "good" },
+    levels: { fundamental: "good", chips: "moderate", technical: "good", macro: "good" },
   }),
   makeEtf({
     ticker: "00878",
@@ -130,7 +135,7 @@ const SAMPLE_ETFS: EtfItem[] = [
     annual_return_1y: 14.2,
     volatility_1y: 13.5,
     aum_billion: 3450,
-    levels: { cost: "moderate", dividend: "good", performance: "good", liquidity: "good" },
+    levels: { fundamental: "moderate", chips: "good", technical: "good", macro: "good" },
   }),
   makeEtf({
     ticker: "00679B",
@@ -143,7 +148,7 @@ const SAMPLE_ETFS: EtfItem[] = [
     annual_return_1y: -2.4,
     volatility_1y: 14.8,
     aum_billion: 2800,
-    levels: { cost: "good", dividend: "moderate", performance: "caution", liquidity: "good" },
+    levels: { fundamental: "good", chips: "moderate", technical: "caution", macro: "good" },
   }),
   makeEtf({
     ticker: "00881",
@@ -156,7 +161,7 @@ const SAMPLE_ETFS: EtfItem[] = [
     annual_return_1y: 34.0,
     volatility_1y: 26.8,
     aum_billion: 480,
-    levels: { cost: "caution", dividend: "good", performance: "moderate", liquidity: "good" },
+    levels: { fundamental: "caution", chips: "good", technical: "moderate", macro: "good" },
   }),
 ];
 
@@ -237,17 +242,23 @@ describe("filterAndSortEtfs", () => {
   });
 
   it("filters by required 'good' dimension badges (AND logic)", () => {
-    const costGood = filterAndSortEtfs(SAMPLE_ETFS, {
+    const fundamentalGood = filterAndSortEtfs(SAMPLE_ETFS, {
       ...DEFAULT_ETF_FILTER,
-      requireGood: ["cost"],
+      requireGood: ["fundamental"],
     });
-    expect(costGood.map((e) => e.ticker)).toEqual(["006208", "00679B"]);
+    expect(fundamentalGood.map((e) => e.ticker)).toEqual(["006208", "00679B"]);
 
-    const costAndPerfGood = filterAndSortEtfs(SAMPLE_ETFS, {
+    const fundamentalAndTechGood = filterAndSortEtfs(SAMPLE_ETFS, {
       ...DEFAULT_ETF_FILTER,
-      requireGood: ["cost", "performance"],
+      requireGood: ["fundamental", "technical"],
     });
-    expect(costAndPerfGood.map((e) => e.ticker)).toEqual(["006208"]);
+    expect(fundamentalAndTechGood.map((e) => e.ticker)).toEqual(["006208"]);
+
+    const chipsAndMacroGood = filterAndSortEtfs(SAMPLE_ETFS, {
+      ...DEFAULT_ETF_FILTER,
+      requireGood: ["chips", "macro"],
+    });
+    expect(chipsAndMacroGood.map((e) => e.ticker)).toEqual(["00878", "00881"]);
   });
 
   it("sorts by expense_asc, yield_desc, aum_desc, and return_desc", () => {

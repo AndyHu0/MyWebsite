@@ -950,6 +950,24 @@
   gap: 0.15rem;
 }
 
+.fact-cell--wide {
+  grid-column: span 2;
+}
+
+.fact-macro-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.1rem;
+}
+
+.fact-macro-summary {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
 .fact-label {
   font-size: 0.76rem;
   color: var(--ink-muted);

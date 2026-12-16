@@ -1,3 +1,5 @@
+import type { EvaluationLevel, MacroOutlook } from "../types/etf";
+
 export function formatPrice(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
@@ -50,6 +52,15 @@ export function formatVolume(value: number): string {
   return `${Math.round(value).toLocaleString("zh-TW")} 張`;
 }
 
+export function formatSignedLots(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  const rounded = Math.round(value);
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toLocaleString("zh-TW")} 張`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) {
     return "尚未更新";
@@ -75,4 +86,16 @@ export function getTaiwanTrendClass(
     return "trend-flat";
   }
   return value > 0 ? "trend-up" : "trend-down";
+}
+
+export function getMacroOutlookLevel(outlook: MacroOutlook): EvaluationLevel {
+  switch (outlook) {
+    case "favorable":
+      return "good";
+    case "headwind":
+      return "caution";
+    case "neutral":
+    default:
+      return "moderate";
+  }
 }

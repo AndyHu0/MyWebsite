@@ -176,13 +176,21 @@ def update_single_etf(etf: ETF, session: requests.Session | None = None) -> int:
         etf.previous_close = previous_close
         etf.price_updated_at = timezone.now()
         etf.price_source = ETF.PriceSource.LIVE
-        etf.save(
-            update_fields=[
-                "latest_price",
-                "previous_close",
-                "price_updated_at",
-                "price_source",
-            ]
+        update_fields = [
+            "latest_price",
+            "previous_close",
+            "price_updated_at",
+            "price_source",
+        ]
+        recent_closes = list(
+            PriceRecord.objects.filter(etf=etf)
+            .order_by("-trade_date")
+            .values_list("close_price", flat=True)[:20]
         )
+        if len(recent_closes) >= 20 and etf.latest_price is not None:
+            ma20 = sum(recent_closes, Decimal("0")) / Decimal(len(recent_closes))
+            etf.above_ma20 = etf.latest_price >= ma20
+            update_fields.append("above_ma20")
+        etf.save(update_fields=update_fields)
 
     return len(records)

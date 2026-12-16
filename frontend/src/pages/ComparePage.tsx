@@ -13,8 +13,10 @@ import {
   formatAum,
   formatPct,
   formatPrice,
+  formatSignedLots,
   formatSignedPct,
   formatVolume,
+  getMacroOutlookLevel,
   getTaiwanTrendClass,
 } from "../utils/format";
 
@@ -172,7 +174,7 @@ export function ComparePage({
           <h1 className="hero-title">台股 ETF 多檔並排比較</h1>
           <p className="hero-lead">
             同時挑選 2 至 4 檔台股 ETF，將不同股價正規化至共同起始日 0.00%
-            觀察相對走勢，並逐項對照四大面向燈號與關鍵數據。表格僅高亮單項領先指標，不進行加權總分排名。
+            觀察相對走勢，並逐項對照基本面、籌碼面、技術面、環境面四大面向燈號與關鍵數據。表格僅高亮單項領先指標，不進行加權總分排名。
           </p>
         </div>
       </header>
@@ -284,7 +286,7 @@ export function ComparePage({
 
                   <tr className="table-section-divider">
                     <td colSpan={compareData.etfs.length + 1}>
-                      四大面向三級燈號
+                      四大面向三級燈號（基本面・籌碼面・技術面・環境面）
                     </td>
                   </tr>
                   {DIMENSION_ORDER.map((dimKey) => (
@@ -427,6 +429,53 @@ export function ComparePage({
                         </td>
                       );
                     })}
+                  </tr>
+                  <tr>
+                    <th scope="row">近 5 日三大法人買賣超</th>
+                    {compareData.etfs.map((etf) => (
+                      <td
+                        key={etf.ticker}
+                        className={getTaiwanTrendClass(
+                          etf.institutional_net_buy_5d
+                        )}
+                      >
+                        {formatSignedLots(etf.institutional_net_buy_5d)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">20 日月線狀態</th>
+                    {compareData.etfs.map((etf) => (
+                      <td
+                        key={etf.ticker}
+                        className={etf.above_ma20 ? "trend-up" : "trend-down"}
+                      >
+                        {etf.above_ma20 ? "站上 20MA" : "跌破 20MA"}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">環境面狀態</th>
+                    {compareData.etfs.map((etf) => (
+                      <td key={etf.ticker}>
+                        <BadgeLevel
+                          level={getMacroOutlookLevel(etf.macro_outlook)}
+                          label={etf.macro_outlook_label}
+                        />
+                        {etf.macro_summary && (
+                          <div
+                            style={{
+                              fontSize: "0.8rem",
+                              color: "var(--ink-secondary)",
+                              marginTop: "0.3rem",
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {etf.macro_summary}
+                          </div>
+                        )}
+                      </td>
+                    ))}
                   </tr>
                   <tr>
                     <th scope="row">追蹤指數</th>
