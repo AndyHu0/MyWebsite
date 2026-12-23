@@ -299,8 +299,8 @@ SEED_ETFS = [
 ]
 
 
-def _recent_trading_days(count: int = 60, end_date: date | None = None) -> list[date]:
-    """Generate `count` recent weekday dates ending on or before `end_date`."""
+def _recent_trading_days(count: int = 756, end_date: date | None = None) -> list[date]:
+    """Generate `count` recent weekday dates (~3 years) ending on or before `end_date`."""
     cursor = end_date or timezone.localdate()
     days: list[date] = []
     while len(days) < count:
@@ -318,23 +318,48 @@ def _generate_demo_series(
     wave_amp: float,
     seed_offset: int,
     avg_daily_volume: int,
+    annual_return_1y: Decimal = Decimal("8.00"),
+    dividend_yield: Decimal = Decimal("3.00"),
 ) -> list[dict]:
-    """Deterministically generate realistic 60-day demo price records ending at `end_price`."""
+    """Deterministically generate realistic 3-year demo price records ending at `end_price`."""
     n = len(trading_days)
-    start_price = float(end_price) / (1.0 + drift_3m)
+    years_span = max(0.25, n / 252.0)
+
+    # Blend 1Y reference return toward a realistic 3Y compound trajectory
+    raw_ann = max(-0.08, min(0.22, float(annual_return_1y) / 100.0 * 0.65 + drift_3m * 0.45))
+    eff_yield = max(0.0, min(0.11, float(dividend_yield) / 100.0))
+    # Price-only annual drift excludes cash dividend yield so close vs adj_close diverges naturally
+    price_ann = max(-0.08, (1.0 + raw_ann) / (1.0 + eff_yield) - 1.0)
+
+    end_val = float(end_price)
+    start_price = end_val / ((1.0 + price_ann) ** years_span)
+    scaled_wave = min(0.12, max(0.025, wave_amp * 2.2))
+
     rows: list[dict] = []
     for idx, trade_date in enumerate(trading_days):
         progress = idx / max(n - 1, 1)
+        years_elapsed = progress * years_span
+        years_remaining = max(0.0, years_span - years_elapsed)
+
         if idx == n - 1:
-            price_val = float(end_price)
+            close_val = end_val
+            adj_val = end_val
         else:
-            trend = start_price * (1.0 + drift_3m * progress)
+            trend = start_price * ((1.0 + price_ann) ** years_elapsed)
+            # Smooth multi-frequency oscillation decaying at the endpoint to hit end_price cleanly
+            taper = math.sin(progress * math.pi) ** 0.45 if progress > 0 else 0.0
             wave = (
-                math.sin((idx + seed_offset) * 0.37) * wave_amp * 0.65
-                + math.cos((idx + seed_offset * 2) * 0.19) * wave_amp * 0.35
-            )
-            price_val = max(1.0, trend * (1.0 + wave))
-        price_dec = Decimal(str(round(price_val, 2))).quantize(
+                math.sin((idx + seed_offset) * 0.045) * scaled_wave * 0.55
+                + math.cos((idx + seed_offset * 3) * 0.11) * scaled_wave * 0.30
+                + math.sin((idx + seed_offset * 7) * 0.27) * scaled_wave * 0.15
+            ) * (0.35 + 0.65 * taper)
+            close_val = max(1.0, trend * (1.0 + wave))
+            adj_val = max(1.0, close_val / ((1.0 + eff_yield) ** years_remaining))
+
+        close_dec = Decimal(str(round(close_val, 2))).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        adj_dec = Decimal(str(round(adj_val, 2))).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
         vol_factor = 0.78 + 0.44 * abs(math.sin((idx + seed_offset) * 0.53))
@@ -342,8 +367,8 @@ def _generate_demo_series(
         rows.append(
             {
                 "trade_date": trade_date,
-                "close_price": price_dec,
-                "adj_close_price": price_dec,
+                "close_price": close_dec,
+                "adj_close_price": adj_dec,
                 "volume": volume,
             }
         )
@@ -351,10 +376,10 @@ def _generate_demo_series(
 
 
 class Command(BaseCommand):
-    help = "Idempotently seed 8 representative Taiwan ETFs with 60 trading days of demo prices."
+    help = "Idempotently seed 8 representative Taiwan ETFs with 3 years (~756 trading days) of demo prices."
 
     def handle(self, *args, **options):
-        trading_days = _recent_trading_days(count=60)
+        trading_days = _recent_trading_days(count=756)
         now = timezone.now()
         created_count = 0
         updated_count = 0
@@ -370,6 +395,8 @@ class Command(BaseCommand):
                 wave_amp=spec["wave_amp"],
                 seed_offset=spec["seed_offset"],
                 avg_daily_volume=spec["avg_daily_volume"],
+                annual_return_1y=spec["annual_return_1y"],
+                dividend_yield=spec["dividend_yield"],
             )
             latest_price = series[-1]["close_price"]
             previous_close = series[-2]["close_price"]

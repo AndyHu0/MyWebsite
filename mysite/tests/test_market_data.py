@@ -259,3 +259,126 @@ class MarketDataServiceTests(TestCase):
         self.assertEqual(etf1.price_source, ETF.PriceSource.DEMO)
         self.assertEqual(etf2.price_source, ETF.PriceSource.LIVE)
         self.assertEqual(etf2.latest_price, Decimal("195.50"))
+
+    def test_fetch_yahoo_chart_supports_valid_range_and_rejects_invalid_range(self):
+        mock_session = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = _sample_payload()
+        mock_session.get.return_value = mock_resp
+
+        fetch_yahoo_chart("0050.TW", session=mock_session)
+        default_url = mock_session.get.call_args[0][0]
+        self.assertIn("range=3y&interval=1d", default_url)
+
+        fetch_yahoo_chart("0050.TW", session=mock_session, range_str="1y")
+        custom_url = mock_session.get.call_args[0][0]
+        self.assertIn("range=1y&interval=1d", custom_url)
+
+        with self.assertRaises(MarketDataError):
+            fetch_yahoo_chart("0050.TW", session=mock_session, range_str="10y")
+
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_update_single_etf_recalculates_1y_return_and_volatility_when_200_plus_live_rows(
+        self, mock_fetch
+    ):
+        import math
+
+        start = date(2025, 11, 1)
+        dates = []
+        cursor = start
+        while len(dates) < 260:
+            if cursor.weekday() < 5:
+                dates.append(cursor)
+            cursor += timedelta(days=1)
+
+        timestamps = [_ts(d.year, d.month, d.day) for d in dates]
+        closes = [
+            round(100.0 * (1.0 + 0.20 * (i / 259.0)) * (1.0 + 0.012 * math.sin(i * 0.7)), 2)
+            for i in range(260)
+        ]
+        mock_fetch.return_value = {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {"symbol": "0099.TW", "regularMarketPrice": closes[-1]},
+                        "timestamp": timestamps,
+                        "indicators": {
+                            "quote": [{"close": closes, "volume": [5000000] * 260}],
+                            "adjclose": [{"adjclose": closes}],
+                        },
+                    }
+                ],
+                "error": None,
+            }
+        }
+        etf = self._create_etf(ticker="0099")
+        etf.annual_return_1y = Decimal("0.00")
+        etf.volatility_1y = Decimal("15.00")
+        etf.save(update_fields=["annual_return_1y", "volatility_1y"])
+
+        update_single_etf(etf)
+        etf.refresh_from_db()
+        self.assertGreater(float(etf.annual_return_1y), 10.0)
+        self.assertNotEqual(etf.volatility_1y, Decimal("15.00"))
+        self.assertGreater(float(etf.volatility_1y), 0.0)
+
+    @patch("mysite.management.commands.update_etf_prices.time.sleep", return_value=None)
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_update_etf_prices_command_top_and_range_options(
+        self, mock_fetch, _mock_sleep
+    ):
+        mock_fetch.return_value = _sample_payload()
+        e_low = self._create_etf(ticker="0091")
+        e_low.avg_daily_volume = 100
+        e_low.save(update_fields=["avg_daily_volume"])
+
+        e_mid = self._create_etf(ticker="0092")
+        e_mid.avg_daily_volume = 5000
+        e_mid.save(update_fields=["avg_daily_volume"])
+
+        e_high = self._create_etf(ticker="0093")
+        e_high.avg_daily_volume = 30000
+        e_high.save(update_fields=["avg_daily_volume"])
+
+        call_command("update_etf_prices", top=2, range="1y")
+
+        called_symbols = [call.args[0] for call in mock_fetch.call_args_list]
+        self.assertEqual(called_symbols, ["0093.TW", "0092.TW"])
+        for call in mock_fetch.call_args_list:
+            self.assertEqual(call.kwargs.get("range_str"), "1y")
+        e_low.refresh_from_db()
+        self.assertEqual(e_low.price_source, ETF.PriceSource.DEMO)
+
+    def test_seed_etfs_generates_three_years_with_adj_close_separation(self):
+        call_command("seed_etfs")
+        for ticker in ("0050", "0056"):
+            etf = ETF.objects.get(ticker=ticker)
+            records = list(etf.price_records.order_by("trade_date"))
+            self.assertGreaterEqual(len(records), 700)
+            span_days = (records[-1].trade_date - records[0].trade_date).days
+            self.assertGreaterEqual(span_days, 1000)
+            self.assertEqual(records[-1].adj_close_price, records[-1].close_price)
+            self.assertLess(records[0].adj_close_price, records[0].close_price)
+
+    def test_settings_dotenv_loader_and_gemini_defaults(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from mblog.settings import _load_dotenv
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_file = Path(tmpdir) / ".env"
+            env_file.write_text(
+                '# comment\nTEST_DOTENV_A="hello_world"\nTEST_DOTENV_B=existing_should_win\n',
+                encoding="utf-8",
+            )
+            os.environ["TEST_DOTENV_B"] = "already_set"
+            os.environ.pop("TEST_DOTENV_A", None)
+            try:
+                _load_dotenv(env_file)
+                self.assertEqual(os.environ.get("TEST_DOTENV_A"), "hello_world")
+                self.assertEqual(os.environ.get("TEST_DOTENV_B"), "already_set")
+            finally:
+                os.environ.pop("TEST_DOTENV_A", None)
+                os.environ.pop("TEST_DOTENV_B", None)

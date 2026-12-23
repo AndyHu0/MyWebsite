@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import math
 from zoneinfo import ZoneInfo
 
 import requests
@@ -8,8 +9,10 @@ from django.utils import timezone
 
 from mysite.models import ETF, PriceRecord
 
+ALLOWED_RANGES = ("3mo", "1y", "2y", "3y", "5y")
+DEFAULT_RANGE = "3y"
 YAHOO_CHART_URL = (
-    "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=3mo&interval=1d"
+    "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range_str}&interval=1d"
 )
 REQUEST_TIMEOUT = (5, 15)
 USER_AGENT = (
@@ -35,9 +38,18 @@ def _to_decimal(value) -> Decimal | None:
     return dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def fetch_yahoo_chart(symbol: str, session: requests.Session | None = None) -> dict:
-    """Fetch 3-month daily chart JSON from Yahoo Finance v8 chart endpoint."""
-    url = YAHOO_CHART_URL.format(symbol=symbol)
+def fetch_yahoo_chart(
+    symbol: str,
+    session: requests.Session | None = None,
+    *,
+    range_str: str = DEFAULT_RANGE,
+) -> dict:
+    """Fetch daily chart JSON from Yahoo Finance v8 chart endpoint."""
+    if range_str not in ALLOWED_RANGES:
+        raise MarketDataError(
+            f"Unsupported range '{range_str}' (allowed: {', '.join(ALLOWED_RANGES)})"
+        )
+    url = YAHOO_CHART_URL.format(symbol=symbol, range_str=range_str)
     sess = session or requests.Session()
     try:
         response = sess.get(
@@ -154,9 +166,53 @@ def parse_yahoo_chart(
     return records, latest_price, previous_close
 
 
-def update_single_etf(etf: ETF, session: requests.Session | None = None) -> int:
+def _compute_trailing_1y_metrics(
+    live_adj_closes: list[Decimal],
+) -> tuple[Decimal, Decimal] | None:
+    """Compute (annual_return_1y_pct, volatility_1y_pct) from >=200 daily adj closes."""
+    if len(live_adj_closes) < 200:
+        return None
+    window = [float(p) for p in live_adj_closes[-252:] if p and p > 0]
+    if len(window) < 200 or window[0] <= 0:
+        return None
+
+    raw_return_pct = ((window[-1] / window[0]) - 1.0) * 100.0
+    clamped_return = max(-99.99, min(999.99, raw_return_pct))
+
+    daily_returns = [
+        (window[i] - window[i - 1]) / window[i - 1]
+        for i in range(1, len(window))
+        if window[i - 1] > 0
+    ]
+    if len(daily_returns) < 2:
+        return None
+    mean_r = sum(daily_returns) / len(daily_returns)
+    variance = sum((r - mean_r) ** 2 for r in daily_returns) / (len(daily_returns) - 1)
+    ann_vol_pct = math.sqrt(max(0.0, variance)) * math.sqrt(252.0) * 100.0
+    clamped_vol = max(0.0, min(200.0, ann_vol_pct))
+
+    ret_dec = Decimal(str(round(clamped_return, 2))).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    vol_dec = Decimal(str(round(clamped_vol, 2))).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    return ret_dec, vol_dec
+
+
+def update_single_etf(
+    etf: ETF,
+    session: requests.Session | None = None,
+    *,
+    range_str: str = DEFAULT_RANGE,
+) -> int:
     """Fetch live prices for one ETF, purge demo rows, upsert live rows, and update metadata."""
-    payload = fetch_yahoo_chart(etf.yahoo_symbol, session=session)
+    if range_str == DEFAULT_RANGE:
+        payload = fetch_yahoo_chart(etf.yahoo_symbol, session=session)
+    else:
+        payload = fetch_yahoo_chart(
+            etf.yahoo_symbol, session=session, range_str=range_str
+        )
     records, latest_price, previous_close = parse_yahoo_chart(payload)
 
     with transaction.atomic():
@@ -191,6 +247,17 @@ def update_single_etf(etf: ETF, session: requests.Session | None = None) -> int:
             ma20 = sum(recent_closes, Decimal("0")) / Decimal(len(recent_closes))
             etf.above_ma20 = etf.latest_price >= ma20
             update_fields.append("above_ma20")
+
+        live_adj_closes = list(
+            PriceRecord.objects.filter(etf=etf, is_demo=False)
+            .order_by("trade_date")
+            .values_list("adj_close_price", flat=True)
+        )
+        metrics_1y = _compute_trailing_1y_metrics(live_adj_closes)
+        if metrics_1y is not None:
+            etf.annual_return_1y, etf.volatility_1y = metrics_1y
+            update_fields.extend(["annual_return_1y", "volatility_1y"])
+
         etf.save(update_fields=update_fields)
 
     return len(records)
