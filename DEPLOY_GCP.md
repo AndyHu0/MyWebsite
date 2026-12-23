@@ -4,7 +4,17 @@
 
 ---
 
-## 1. 拉取新版程式、執行遷移與初始化 8 檔台股 ETF
+## 1. 拉取新版程式、設定 Gemini 金鑰、執行遷移與初始化資料
+
+在 `~/mblog/.env` 中補充 Google Gemini API 設定（未設時會自動使用離線規則參考模式，詳見 `.env.example`）：
+
+```ini
+GEMINI_API_KEY=你的_Google_Gemini_API_Key
+GEMINI_MODEL=gemini-2.5-flash
+AI_RATE_LIMIT_PER_10MIN=10
+```
+
+接著依序執行更新：
 
 ```bash
 cd ~/mblog
@@ -15,11 +25,12 @@ set -a; source ~/mblog/.env; set +a
 python manage.py migrate
 python manage.py seed_etfs
 python manage.py sync_tw_etfs
+python manage.py update_etf_prices --range 3y --top 30
 python manage.py collectstatic --noinput
 sudo systemctl restart mblog
 ```
 
-*(若想為特定 ETF 補齊近 3 個月完整 Yahoo Finance 歷史走勢，可執行 `python manage.py update_etf_prices --ticker 0050`，或不加參數更新所有 ETF。)*
+*(若想為特定 ETF 補齊近 3 年完整 Yahoo Finance 歷史走勢，可執行 `python manage.py update_etf_prices --ticker 0050 --range 3y`。若要部署於校內課程 Ubuntu 伺服器，請改參閱 [DEPLOY_UBUNTU.md](./DEPLOY_UBUNTU.md)。)*
 
 ---
 
