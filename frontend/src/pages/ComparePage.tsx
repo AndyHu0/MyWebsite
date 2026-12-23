@@ -3,7 +3,12 @@ import { Link, useSearchParams } from "react-router-dom";
 import { fetchEtfCompare, fetchEtfs } from "../api/etfApi";
 import { BadgeLevel } from "../components/BadgeLevel";
 import { CompareChart } from "../components/CompareChart";
-import { ArrowLeftIcon, CheckIcon, SearchIcon } from "../components/Icons";
+import {
+  ArrowLeftIcon,
+  CalculatorIcon,
+  CheckIcon,
+  SearchIcon,
+} from "../components/Icons";
 import {
   DIMENSION_ORDER,
   type EtfCompareResponse,
@@ -220,6 +225,16 @@ export function ComparePage({
           <ArrowLeftIcon size={16} />
           返回台股 ETF 總覽與篩選
         </Link>
+
+        {activeTickers.length >= 1 && (
+          <Link
+            to={`/planner?tickers=${encodeURIComponent(activeTickers.join(","))}`}
+            className="btn btn-secondary btn-sm"
+          >
+            <CalculatorIcon size={14} />
+            用這組標的做金額時間試算 →
+          </Link>
+        )}
       </div>
 
       <header className="editorial-hero">

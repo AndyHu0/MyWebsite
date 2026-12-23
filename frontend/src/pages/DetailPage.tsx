@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fetchEtfDetail } from "../api/etfApi";
 import { BadgeLevel } from "../components/BadgeLevel";
-import { ArrowLeftIcon, CheckIcon, CompareIcon } from "../components/Icons";
+import {
+  ArrowLeftIcon,
+  CalculatorIcon,
+  CheckIcon,
+  CompareIcon,
+} from "../components/Icons";
 import { PriceChart } from "../components/PriceChart";
 import { DIMENSION_ORDER, type EtfDetailResponse } from "../types/etf";
 import {
@@ -95,7 +100,15 @@ export function DetailPage({
           返回台股 ETF 總覽與篩選
         </Link>
 
-        <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }}>
+          <Link
+            to={`/planner?tickers=${encodeURIComponent(etf.ticker)}`}
+            className="btn btn-secondary btn-sm"
+          >
+            <CalculatorIcon size={14} />
+            帶入金額時間試算 →
+          </Link>
+
           <button
             type="button"
             className={`compare-toggle-btn ${isSelected ? "selected" : ""}`}

@@ -3,7 +3,15 @@ import { Link, useNavigate } from "react-router-dom";
 import { fetchEtfs } from "../api/etfApi";
 import { BadgeLevel } from "../components/BadgeLevel";
 import { FilterPanel } from "../components/FilterPanel";
-import { ChartIcon, CheckIcon, CompareIcon, InfoIcon } from "../components/Icons";
+import {
+  BookOpenIcon,
+  CalculatorIcon,
+  ChartIcon,
+  CheckIcon,
+  CompareIcon,
+  InfoIcon,
+  SparklesIcon,
+} from "../components/Icons";
 import { DIMENSION_ORDER, type EtfItem } from "../types/etf";
 import {
   DEFAULT_ETF_FILTER,
@@ -133,6 +141,23 @@ export function OverviewPage({
         </div>
       </header>
 
+      <section className="onboarding-strip" aria-label="新手入門與試算導覽">
+        <div className="onboarding-strip-text">
+          <strong>第一次接觸台股 ETF？</strong>
+          <span>先看 3 分鐘白話圖解，或直接做動態問答讓 AI 幫你規劃並對照投入金額與時間。</span>
+        </div>
+        <div className="onboarding-strip-actions">
+          <Link to="/guide" className="btn btn-secondary btn-sm">
+            <BookOpenIcon size={14} />
+            認識 ETF
+          </Link>
+          <Link to="/planner" className="btn btn-primary btn-sm">
+            <SparklesIcon size={14} />
+            試算與 AI 解析 →
+          </Link>
+        </div>
+      </section>
+
       <FilterPanel
         filter={filter}
         onChange={setFilter}
@@ -250,13 +275,23 @@ export function OverviewPage({
                       {isSelected ? "已加入比較" : "加入比較"}
                     </button>
 
-                    <Link
-                      to={`/etf/${encodeURIComponent(etf.ticker)}`}
-                      className="detail-link"
-                    >
-                      <ChartIcon size={15} />
-                      查看詳情與走勢 →
-                    </Link>
+                    <div className="etf-card-footer-links">
+                      <Link
+                        to={`/planner?tickers=${encodeURIComponent(etf.ticker)}`}
+                        className="detail-link detail-link--subtle"
+                        title={`將 ${etf.ticker} 帶入金額與時間試算`}
+                      >
+                        <CalculatorIcon size={14} />
+                        試算
+                      </Link>
+                      <Link
+                        to={`/etf/${encodeURIComponent(etf.ticker)}`}
+                        className="detail-link"
+                      >
+                        <ChartIcon size={15} />
+                        詳情與走勢 →
+                      </Link>
+                    </div>
                   </div>
                 </article>
               );
