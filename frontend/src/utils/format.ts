@@ -99,3 +99,39 @@ export function getMacroOutlookLevel(outlook: MacroOutlook): EvaluationLevel {
       return "moderate";
   }
 }
+
+export function formatTwd(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  const rounded = Math.round(value);
+  const prefix = rounded < 0 ? "-NT$" : "NT$";
+  return `${prefix}${Math.abs(rounded).toLocaleString("zh-TW")}`;
+}
+
+export function formatSignedTwd(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  const rounded = Math.round(value);
+  if (rounded > 0) {
+    return `+NT$${rounded.toLocaleString("zh-TW")}`;
+  }
+  if (rounded < 0) {
+    return `-NT$${Math.abs(rounded).toLocaleString("zh-TW")}`;
+  }
+  return "NT$0";
+}
+
+export function formatCompactTwd(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 100_000_000) {
+    return `${sign}${(abs / 100_000_000).toFixed(2)} 億`;
+  }
+  if (abs >= 10_000) {
+    const wan = abs / 10_000;
+    return `${sign}${wan >= 100 ? Math.round(wan).toLocaleString("zh-TW") : wan.toFixed(1)} 萬`;
+  }
+  return `${sign}$${Math.round(abs).toLocaleString("zh-TW")}`;
+}
