@@ -9,6 +9,12 @@ from django.views.static import serve
 
 from mysite.evaluation import EVALUATION_CRITERIA, evaluate_etf
 from mysite.models import ETF
+from mysite.services.ai_advisor import (
+    AiAdvisorError,
+    answer_followup,
+    get_ai_status,
+    recommend_etfs,
+)
 from mysite.services.simulator import SimulationError, run_simulation
 from mysite.templatetags.markdown_extras import render_markdown
 
@@ -245,6 +251,13 @@ def api_etf_compare(request):
     )
 
 
+def _get_client_ip(request) -> str:
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return (request.META.get("REMOTE_ADDR") or "unknown").strip()
+
+
 @csrf_exempt
 @require_POST
 def api_simulate(request):
@@ -254,6 +267,37 @@ def api_simulate(request):
     try:
         result = run_simulation(payload)
     except SimulationError as exc:
+        return _json_response({"error": str(exc)}, status=exc.status_code)
+    return _json_response(result)
+
+
+@require_GET
+def api_ai_status(request):
+    return _json_response(get_ai_status())
+
+
+@csrf_exempt
+@require_POST
+def api_ai_recommend(request):
+    payload, error_resp = _parse_json_body(request)
+    if error_resp is not None:
+        return error_resp
+    try:
+        result = recommend_etfs(payload, client_ip=_get_client_ip(request))
+    except AiAdvisorError as exc:
+        return _json_response({"error": str(exc)}, status=exc.status_code)
+    return _json_response(result)
+
+
+@csrf_exempt
+@require_POST
+def api_ai_followup(request):
+    payload, error_resp = _parse_json_body(request)
+    if error_resp is not None:
+        return error_resp
+    try:
+        result = answer_followup(payload, client_ip=_get_client_ip(request))
+    except AiAdvisorError as exc:
         return _json_response({"error": str(exc)}, status=exc.status_code)
     return _json_response(result)
 
