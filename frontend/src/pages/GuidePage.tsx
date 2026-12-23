@@ -1,5 +1,8 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchEtfs } from "../api/etfApi";
 import { SlidersIcon, SparklesIcon } from "../components/Icons";
+import type { EtfCategory, EtfItem } from "../types/etf";
 
 const BASICS = [
   {
@@ -16,37 +19,62 @@ const BASICS = [
   },
 ];
 
-const CATEGORIES = [
+const CATEGORIES: Array<{
+  key: EtfCategory;
+  title: string;
+  summary: string;
+}> = [
   {
+    key: "market",
     title: "市值型",
     summary: "跟著台股前 50 大權值龍頭長期成長，適合當作核心資產。",
-    examples: [
-      { ticker: "0050", name: "元大台灣50" },
-      { ticker: "006208", name: "富邦台50" },
-    ],
   },
   {
+    key: "dividend",
     title: "高股息",
     summary: "主打定期配息與現金流，適合重視穩定入帳感受的族群。",
-    examples: [
-      { ticker: "0056", name: "元大高股息" },
-      { ticker: "00878", name: "國泰永續高股息" },
-      { ticker: "00713", name: "元大台灣高息低波" },
-    ],
   },
   {
+    key: "bond",
     title: "債券型",
     summary: "布局美國公債或投資級債，常與股票搭配降低整體淨值起伏。",
-    examples: [{ ticker: "00679B", name: "元大美債20年" }],
   },
   {
+    key: "theme",
     title: "主題型",
     summary: "聚焦半導體、5G 等單一產業趨勢，成長彈性高但波動也較大。",
-    examples: [{ ticker: "00881", name: "國泰台灣5G+" }],
   },
 ];
 
 export function GuidePage() {
+  const [visibleEtfs, setVisibleEtfs] = useState<EtfItem[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEtfs(controller.signal)
+      .then((res) => setVisibleEtfs(res.etfs))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const examplesByCategory = useMemo(() => {
+    const map: Record<EtfCategory, EtfItem[]> = {
+      market: [],
+      dividend: [],
+      bond: [],
+      theme: [],
+    };
+    const sorted = [...visibleEtfs].sort(
+      (a, b) => b.aum_billion - a.aum_billion || b.avg_daily_volume - a.avg_daily_volume
+    );
+    for (const etf of sorted) {
+      if (map[etf.category] && map[etf.category].length < 3) {
+        map[etf.category].push(etf);
+      }
+    }
+    return map;
+  }, [visibleEtfs]);
+
   return (
     <div className="guide-page">
       <section className="landing-hero">
@@ -81,23 +109,28 @@ export function GuidePage() {
       <section className="clean-section" aria-label="台股四大 ETF 類型">
         <h2 className="clean-section-title">台股四大常見類型</h2>
         <div className="category-clean-grid">
-          {CATEGORIES.map((cat) => (
-            <article key={cat.title} className="clean-card">
-              <h3>{cat.title}</h3>
-              <p>{cat.summary}</p>
-              <div className="guide-examples">
-                {cat.examples.map((ex) => (
-                  <Link
-                    key={ex.ticker}
-                    to={`/etf/${encodeURIComponent(ex.ticker)}`}
-                    className="guide-ticker-link tabular-nums"
-                  >
-                    <strong>{ex.ticker}</strong> {ex.name}
-                  </Link>
-                ))}
-              </div>
-            </article>
-          ))}
+          {CATEGORIES.map((cat) => {
+            const examples = examplesByCategory[cat.key];
+            return (
+              <article key={cat.key} className="clean-card">
+                <h3>{cat.title}</h3>
+                <p>{cat.summary}</p>
+                {examples.length > 0 && (
+                  <div className="guide-examples">
+                    {examples.map((ex) => (
+                      <Link
+                        key={ex.ticker}
+                        to={`/etf/${encodeURIComponent(ex.ticker)}`}
+                        className="guide-ticker-link tabular-nums"
+                      >
+                        <strong>{ex.ticker}</strong> {ex.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
 

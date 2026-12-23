@@ -22,6 +22,7 @@ class ETFAdmin(admin.ModelAdmin):
     list_display = (
         "ticker",
         "name",
+        "is_visible",
         "category",
         "exchange",
         "latest_price",
@@ -34,8 +35,10 @@ class ETFAdmin(admin.ModelAdmin):
         "price_source",
         "price_updated_at",
     )
+    list_editable = ("is_visible",)
     search_fields = ("ticker", "name", "issuer", "tracking_index", "macro_summary")
     list_filter = (
+        "is_visible",
         "category",
         "exchange",
         "dividend_frequency",
@@ -43,7 +46,18 @@ class ETFAdmin(admin.ModelAdmin):
         "macro_outlook",
         "price_source",
     )
+    actions = ("make_visible", "make_hidden")
     inlines = [PriceRecordInline]
+
+    @admin.action(description="上架至前台顯示（設為可觀看）")
+    def make_visible(self, request, queryset):
+        updated = queryset.update(is_visible=True)
+        self.message_user(request, f"已將 {updated} 檔 ETF 設為前台可觀看。")
+
+    @admin.action(description="從前台隱藏（設為不可觀看）")
+    def make_hidden(self, request, queryset):
+        updated = queryset.update(is_visible=False)
+        self.message_user(request, f"已將 {updated} 檔 ETF 從前台隱藏。")
 
 
 class AISettingsAdminForm(forms.ModelForm):

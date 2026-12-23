@@ -105,7 +105,7 @@ def _serialize_etf(etf: ETF) -> dict:
 
 @require_GET
 def api_etf_list(request):
-    queryset = ETF.objects.all()
+    queryset = ETF.objects.filter(is_visible=True)
 
     category = (request.GET.get("category") or "").strip()
     if category:
@@ -133,7 +133,7 @@ def api_etf_list(request):
 @require_GET
 def api_etf_detail(request, ticker: str):
     normalized = ticker.strip().upper()
-    etf = ETF.objects.filter(ticker__iexact=normalized).first()
+    etf = ETF.objects.filter(is_visible=True, ticker__iexact=normalized).first()
     if etf is None:
         return _json_response({"error": "找不到指定的 ETF"}, status=404)
 
@@ -188,9 +188,9 @@ def api_etf_compare(request):
 
     etf_map = {
         etf.ticker.upper(): etf
-        for etf in ETF.objects.filter(ticker__in=unique_tickers).prefetch_related(
-            "price_records"
-        )
+        for etf in ETF.objects.filter(
+            is_visible=True, ticker__in=unique_tickers
+        ).prefetch_related("price_records")
     }
     missing = [t for t in unique_tickers if t not in etf_map]
     if missing:

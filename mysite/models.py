@@ -82,6 +82,12 @@ class ETF(models.Model):
     summary = models.CharField("一句話特色摘要", max_length=240)
     overview_md = models.TextField("基礎介紹 (Markdown)")
     analyst_note = models.TextField("四大面向人工短評", blank=True)
+    is_visible = models.BooleanField(
+        "前台顯示",
+        default=True,
+        db_index=True,
+        help_text="取消勾選後，此檔 ETF 將不會出現在前台總覽、詳情、比較、試算與 AI 推薦中。",
+    )
 
     class Meta:
         ordering = ("ticker",)

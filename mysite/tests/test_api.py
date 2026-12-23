@@ -207,3 +207,64 @@ class ETFAPITests(TestCase):
         closes = [pt["close"] for pt in resp.json()["price_history"]]
         self.assertNotIn(450.0, closes)
         self.assertGreaterEqual(len(closes), 700)
+
+    def test_hidden_etf_excluded_from_all_public_apis_and_ai_candidates(self):
+        import json
+        from django.contrib.auth import get_user_model
+        from mysite.services.ai_advisor import select_candidate_etfs
+
+        etf_0056 = ETF.objects.get(ticker="0056")
+        etf_0056.is_visible = False
+        etf_0056.save(update_fields=["is_visible"])
+
+        # 1. Excluded from /api/etfs/
+        list_tickers = [e["ticker"] for e in self.client.get("/api/etfs/").json()["etfs"]]
+        self.assertNotIn("0056", list_tickers)
+        self.assertEqual(len(list_tickers), 7)
+
+        # 2. Detail returns 404
+        self.assertEqual(self.client.get("/api/etfs/0056/").status_code, 404)
+
+        # 3. Compare returns 400
+        self.assertEqual(
+            self.client.get("/api/etfs/compare/?tickers=0050,0056").status_code, 400
+        )
+
+        # 4. Simulator returns 400
+        sim_resp = self.client.post(
+            "/api/simulate/",
+            data=json.dumps(
+                {
+                    "tickers": ["0056"],
+                    "mode": "future",
+                    "invest_type": "dca",
+                    "initial_amount": 0,
+                    "monthly_amount": 5000,
+                    "years": 5,
+                    "reinvest_dividends": True,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(sim_resp.status_code, 400)
+
+        # 5. Excluded from AI candidate pool
+        candidate_tickers = {e.ticker for e in select_candidate_etfs()}
+        self.assertNotIn("0056", candidate_tickers)
+
+        # 6. Admin bulk action restores visibility
+        User = get_user_model()
+        su = User.objects.create_superuser("visadmin", "v@example.com", "pass123456")
+        self.client.force_login(su)
+        resp_action = self.client.post(
+            "/admin/mysite/etf/",
+            {
+                "action": "make_visible",
+                "_selected_action": [str(etf_0056.pk)],
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_action.status_code, 200)
+        etf_0056.refresh_from_db()
+        self.assertTrue(etf_0056.is_visible)
+        self.assertEqual(self.client.get("/api/etfs/0056/").status_code, 200)

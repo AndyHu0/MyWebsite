@@ -798,7 +798,8 @@ def run_simulation(payload: Any) -> dict[str, Any]:
     tickers = cleaned["tickers"]
 
     etf_map = {
-        etf.ticker.upper(): etf for etf in ETF.objects.filter(ticker__in=tickers)
+        etf.ticker.upper(): etf
+        for etf in ETF.objects.filter(is_visible=True, ticker__in=tickers)
     }
     missing = [t for t in tickers if t not in etf_map]
     if missing:

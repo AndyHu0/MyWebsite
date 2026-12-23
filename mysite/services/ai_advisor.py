@@ -171,8 +171,8 @@ def select_candidate_etfs(
     extra_tickers: list[str] | None = None,
     limit: int = 14,
 ) -> list[ETF]:
-    """Select clean, non-leveraged candidate ETFs spanning all 4 categories."""
-    all_etfs = list(ETF.objects.all())
+    """Select clean, non-leveraged visible candidate ETFs spanning all 4 categories."""
+    all_etfs = list(ETF.objects.filter(is_visible=True))
     by_ticker = {e.ticker.upper(): e for e in all_etfs}
 
     selected: list[ETF] = []
@@ -845,7 +845,10 @@ def recommend_etfs(
 
         params = sim_result["params"]
         tickers = params["tickers"]
-        etf_map = {e.ticker.upper(): e for e in ETF.objects.filter(ticker__in=tickers)}
+        etf_map = {
+            e.ticker.upper(): e
+            for e in ETF.objects.filter(is_visible=True, ticker__in=tickers)
+        }
         selected_etfs = [etf_map[t] for t in tickers if t in etf_map]
 
         user_prompt = json.dumps(
