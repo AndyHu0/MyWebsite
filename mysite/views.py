@@ -1,12 +1,18 @@
+import json
+
 from django.conf import settings
 from django.db.models import Max, Q
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 from django.views.static import serve
 
 from mysite.evaluation import EVALUATION_CRITERIA, evaluate_etf
 from mysite.models import ETF
+from mysite.services.simulator import SimulationError, run_simulation
 from mysite.templatetags.markdown_extras import render_markdown
+
+MAX_JSON_BODY_BYTES = 32_768
 
 
 def _json_response(data: dict, status: int = 200) -> JsonResponse:
@@ -15,6 +21,21 @@ def _json_response(data: dict, status: int = 200) -> JsonResponse:
         status=status,
         json_dumps_params={"ensure_ascii": False},
     )
+
+
+def _parse_json_body(request, max_bytes: int = MAX_JSON_BODY_BYTES):
+    raw_body = request.body or b""
+    if len(raw_body) > max_bytes:
+        return None, _json_response({"error": "請求內容過大，請縮減資料後再試。"}, status=413)
+    if not raw_body.strip():
+        return {}, None
+    try:
+        parsed = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, _json_response({"error": "JSON 格式無效，請確認請求內容。"}, status=400)
+    if not isinstance(parsed, dict):
+        return None, _json_response({"error": "請求內容須為 JSON 物件。"}, status=400)
+    return parsed, None
 
 
 def _dec_to_float(value) -> float | None:
@@ -222,6 +243,19 @@ def api_etf_compare(request):
             "common_dates": [d.isoformat() for d in common_dates],
         }
     )
+
+
+@csrf_exempt
+@require_POST
+def api_simulate(request):
+    payload, error_resp = _parse_json_body(request)
+    if error_resp is not None:
+        return error_resp
+    try:
+        result = run_simulation(payload)
+    except SimulationError as exc:
+        return _json_response({"error": str(exc)}, status=exc.status_code)
+    return _json_response(result)
 
 
 def api_not_found(request):
