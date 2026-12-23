@@ -86,6 +86,7 @@ export function PlannerPage() {
 
   // AI advisor state
   const [aiResult, setAiResult] = useState<AiRecommendResponse | null>(null);
+  const [aiResultId, setAiResultId] = useState<number>(0);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [wizardKey, setWizardKey] = useState<number>(0);
@@ -165,10 +166,29 @@ export function PlannerPage() {
   const effectiveYears =
     simMode === "historical" ? Math.min(3, Math.max(1, years)) : years;
 
-  // Debounced simulation request whenever simulator inputs change
+  const amountValidationHint = useMemo(() => {
+    const cleanInit = Math.round(initialAmount);
+    const cleanMonthly = Math.round(monthlyAmount);
+    if (investType === "lump_sum" && cleanInit < 1000) {
+      return "單筆投入金額至少需為 NT$1,000 才可進行試算。";
+    }
+    if (investType === "dca" && cleanMonthly < 1000) {
+      return "每月定期定額金額至少需為 NT$1,000 才可進行試算。";
+    }
+    if (investType === "both" && (cleanInit < 1000 || cleanMonthly < 1000)) {
+      return "單筆＋定期定額模式下，單筆與每月金額皆至少需為 NT$1,000。";
+    }
+    return null;
+  }, [investType, initialAmount, monthlyAmount]);
+
+  // Debounced simulation request whenever valid simulator inputs change
   useEffect(() => {
     if (simTickers.length === 0) {
       setSimData(null);
+      setSimError(null);
+      return;
+    }
+    if (amountValidationHint) {
       setSimError(null);
       return;
     }
@@ -183,8 +203,8 @@ export function PlannerPage() {
           weights: simWeights,
           mode: simMode,
           invest_type: investType,
-          initial_amount: investType === "dca" ? 0 : initialAmount,
-          monthly_amount: investType === "lump_sum" ? 0 : monthlyAmount,
+          initial_amount: investType === "dca" ? 0 : Math.round(initialAmount),
+          monthly_amount: investType === "lump_sum" ? 0 : Math.round(monthlyAmount),
           years: effectiveYears,
           reinvest_dividends: reinvestDividends,
         },
@@ -215,17 +235,19 @@ export function PlannerPage() {
     monthlyAmount,
     effectiveYears,
     reinvestDividends,
+    amountValidationHint,
   ]);
 
   const applySuggestedSimulation = (res: AiRecommendResponse) => {
     const s = res.suggested_simulation;
-    setSimMode("future");
+    const targetMode = res.simulation_preview.mode;
+    setSimMode(targetMode);
     setSimTickers(s.tickers);
     setSimWeights(s.weights);
     setInvestType(s.invest_type);
-    if (s.initial_amount > 0) setInitialAmount(s.initial_amount);
-    if (s.monthly_amount > 0) setMonthlyAmount(s.monthly_amount);
-    setYears(s.years);
+    if (s.initial_amount > 0) setInitialAmount(Math.round(s.initial_amount));
+    if (s.monthly_amount > 0) setMonthlyAmount(Math.round(s.monthly_amount));
+    setYears(targetMode === "historical" ? Math.min(3, Math.max(1, s.years)) : s.years);
     setReinvestDividends(s.reinvest_dividends);
     setShowCombined(true);
     setSearchParams({ tickers: s.tickers.join(",") }, { replace: true });
@@ -244,6 +266,7 @@ export function PlannerPage() {
         qa_transcript: transcript,
       });
       setAiResult(res);
+      setAiResultId((n) => n + 1);
       if (res.auto_apply_simulation) {
         applySuggestedSimulation(res);
       }
@@ -257,7 +280,7 @@ export function PlannerPage() {
   };
 
   const handleAnalyzeCurrentSimulation = async () => {
-    if (simTickers.length === 0) return;
+    if (simTickers.length === 0 || amountValidationHint) return;
     setAiLoading(true);
     setAiError(null);
     aiSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -270,13 +293,14 @@ export function PlannerPage() {
           weights: simWeights,
           mode: simMode,
           invest_type: investType,
-          initial_amount: investType === "dca" ? 0 : initialAmount,
-          monthly_amount: investType === "lump_sum" ? 0 : monthlyAmount,
+          initial_amount: investType === "dca" ? 0 : Math.round(initialAmount),
+          monthly_amount: investType === "lump_sum" ? 0 : Math.round(monthlyAmount),
           years: effectiveYears,
           reinvest_dividends: reinvestDividends,
         },
       });
       setAiResult(res);
+      setAiResultId((n) => n + 1);
     } catch (err: unknown) {
       setAiError(
         err instanceof Error ? err.message : "無法取得 AI 解析，請稍後再試。"
@@ -287,20 +311,18 @@ export function PlannerPage() {
   };
 
   const handleToggleTicker = (ticker: string) => {
-    setSimWeights(null); // Clear AI portfolio weights when manually altering ticker set
-    setSimTickers((prev) => {
-      const next = prev.includes(ticker)
-        ? prev.filter((t) => t !== ticker)
-        : prev.length >= 4
-        ? prev
-        : [...prev, ticker];
-      if (next.length > 0) {
-        setSearchParams({ tickers: next.join(",") }, { replace: true });
-      } else {
-        setSearchParams({}, { replace: true });
-      }
-      return next;
-    });
+    setSimWeights(null);
+    const next = simTickers.includes(ticker)
+      ? simTickers.filter((t) => t !== ticker)
+      : simTickers.length >= 4
+      ? simTickers
+      : [...simTickers, ticker];
+    setSimTickers(next);
+    if (next.length > 0) {
+      setSearchParams({ tickers: next.join(",") }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
   };
 
   const handleModeSwitch = (nextMode: SimulationMode) => {
@@ -339,11 +361,18 @@ export function PlannerPage() {
       <div ref={aiSectionRef} className="planner-ai-anchor">
         {aiError && <div className="error-banner">{aiError}</div>}
 
+        {aiLoading && (
+          <div className="ai-notice-bar" role="status" aria-live="polite">
+            <SparklesIcon size={16} />
+            <span>
+              正在結合站內台股 ETF 數據與試算結果產生 AI 解析，請稍候片刻…
+            </span>
+          </div>
+        )}
+
         {aiResult ? (
           <AiResultPanel
-            key={`${aiResult.strategy_title}-${aiResult.recommended_etfs
-              .map((e) => e.ticker)
-              .join(",")}`}
+            key={aiResultId}
             result={aiResult}
             onRestartWizard={() => {
               setAiResult(null);
@@ -394,7 +423,7 @@ export function PlannerPage() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            disabled={simTickers.length === 0 || aiLoading}
+            disabled={simTickers.length === 0 || aiLoading || Boolean(amountValidationHint)}
             onClick={handleAnalyzeCurrentSimulation}
           >
             <SparklesIcon size={14} />
@@ -446,7 +475,7 @@ export function PlannerPage() {
                 </label>
                 <button
                   type="button"
-                  className="floating-clear-btn"
+                  className="btn btn-ghost btn-sm"
                   onClick={() => setSimWeights(null)}
                 >
                   清除權重
@@ -482,8 +511,10 @@ export function PlannerPage() {
           </div>
 
           <div className="compare-picker-search-row">
-            <div className="search-input-wrap compare-picker-search">
-              <SearchIcon size={16} className="search-icon" />
+            <div className="search-field compare-picker-search">
+              <span className="search-field-icon">
+                <SearchIcon size={16} />
+              </span>
               <input
                 type="search"
                 className="search-input"
@@ -556,11 +587,11 @@ export function PlannerPage() {
                   type="number"
                   min={1000}
                   max={50000000}
-                  step={1000}
+                  step={1}
                   className="wizard-number-input tabular-nums"
                   value={initialAmount}
                   onChange={(e) =>
-                    setInitialAmount(Math.max(0, Number(e.target.value) || 0))
+                    setInitialAmount(Math.max(0, Math.round(Number(e.target.value) || 0)))
                   }
                 />
                 <div className="preset-chips-row">
@@ -590,11 +621,11 @@ export function PlannerPage() {
                   type="number"
                   min={1000}
                   max={5000000}
-                  step={500}
+                  step={1}
                   className="wizard-number-input tabular-nums"
                   value={monthlyAmount}
                   onChange={(e) =>
-                    setMonthlyAmount(Math.max(0, Number(e.target.value) || 0))
+                    setMonthlyAmount(Math.max(0, Math.round(Number(e.target.value) || 0)))
                   }
                 />
                 <div className="preset-chips-row">
@@ -650,6 +681,13 @@ export function PlannerPage() {
             </div>
           </div>
         </div>
+
+        {amountValidationHint && (
+          <div className="ai-notice-bar" role="status">
+            <InfoIcon size={16} />
+            <span>{amountValidationHint}</span>
+          </div>
+        )}
 
         {simError && <div className="error-banner">{simError}</div>}
 

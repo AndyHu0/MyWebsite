@@ -189,13 +189,13 @@ export function AdvisorWizard({
                   type="number"
                   min={1000}
                   max={50000000}
-                  step={1000}
+                  step={1}
                   className="wizard-number-input tabular-nums"
                   value={budget.initialAmount}
                   onChange={(e) =>
                     setBudget((b) => ({
                       ...b,
-                      initialAmount: Math.max(0, Number(e.target.value) || 0),
+                      initialAmount: Math.max(0, Math.round(Number(e.target.value) || 0)),
                     }))
                   }
                 />
@@ -258,13 +258,13 @@ export function AdvisorWizard({
                   type="number"
                   min={1000}
                   max={5000000}
-                  step={500}
+                  step={1}
                   className="wizard-number-input tabular-nums"
                   value={budget.monthlyAmount}
                   onChange={(e) =>
                     setBudget((b) => ({
                       ...b,
-                      monthlyAmount: Math.max(0, Number(e.target.value) || 0),
+                      monthlyAmount: Math.max(0, Math.round(Number(e.target.value) || 0)),
                     }))
                   }
                 />

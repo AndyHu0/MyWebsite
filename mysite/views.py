@@ -30,6 +30,11 @@ def _json_response(data: dict, status: int = 200) -> JsonResponse:
 
 
 def _parse_json_body(request, max_bytes: int = MAX_JSON_BODY_BYTES):
+    content_type = (request.content_type or "").split(";")[0].strip().lower()
+    if content_type != "application/json":
+        return None, _json_response(
+            {"error": "請求必須使用 Content-Type: application/json。"}, status=415
+        )
     raw_body = request.body or b""
     if len(raw_body) > max_bytes:
         return None, _json_response({"error": "請求內容過大，請縮減資料後再試。"}, status=413)
@@ -42,6 +47,18 @@ def _parse_json_body(request, max_bytes: int = MAX_JSON_BODY_BYTES):
     if not isinstance(parsed, dict):
         return None, _json_response({"error": "請求內容須為 JSON 物件。"}, status=400)
     return parsed, None
+
+
+def _select_clean_price_records(records):
+    """Avoid stitching synthetic demo rows with a single live sync row into a price cliff."""
+    all_rows = list(records)
+    live_rows = [r for r in all_rows if not r.is_demo]
+    demo_rows = [r for r in all_rows if r.is_demo]
+    if len(live_rows) >= 2:
+        return live_rows
+    if len(demo_rows) >= 2:
+        return demo_rows
+    return live_rows or demo_rows
 
 
 def _dec_to_float(value) -> float | None:
@@ -120,7 +137,7 @@ def api_etf_detail(request, ticker: str):
     if etf is None:
         return _json_response({"error": "找不到指定的 ETF"}, status=404)
 
-    records = etf.price_records.all()
+    records = _select_clean_price_records(etf.price_records.all())
     price_history = [
         {
             "date": record.trade_date.isoformat(),
@@ -208,7 +225,7 @@ def api_etf_compare(request):
     price_maps: dict[str, dict] = {}
     for etf in etfs:
         mapping = {}
-        for record in etf.price_records.all():
+        for record in _select_clean_price_records(etf.price_records.all()):
             effective = (
                 record.adj_close_price
                 if record.adj_close_price and record.adj_close_price > 0
@@ -252,10 +269,19 @@ def api_etf_compare(request):
 
 
 def _get_client_ip(request) -> str:
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return (request.META.get("REMOTE_ADDR") or "unknown").strip()
+    remote_addr = (request.META.get("REMOTE_ADDR") or "unknown").strip()
+    # Only trust reverse-proxy headers when the direct peer is a local loopback proxy (e.g. Nginx)
+    if remote_addr in ("127.0.0.1", "::1"):
+        real_ip = (request.META.get("HTTP_X_REAL_IP") or "").strip()
+        if real_ip:
+            return real_ip
+        forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").strip()
+        if forwarded:
+            # Rightmost hop is appended by the trusted proxy; leftmost entries are client-spoofable
+            hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+            if hops:
+                return hops[-1]
+    return remote_addr
 
 
 @csrf_exempt

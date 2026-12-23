@@ -190,3 +190,20 @@ class ETFAPITests(TestCase):
         self.assertEqual(resp.status_code, 404)
         self.assertIn("application/json", resp["Content-Type"])
         self.assertIn("error", resp.json())
+
+    def test_detail_and_compare_do_not_mix_demo_and_single_live_sync_row(self):
+        # Re-graded Important (Minor #2): seed_etfs (756 demo rows) + sync_tw_etfs (1 live row) must not stitch a cliff
+        etf = ETF.objects.get(ticker="0050")
+        PriceRecord.objects.create(
+            etf=etf,
+            trade_date=date(2027, 1, 5),
+            close_price=Decimal("450.00"),
+            adj_close_price=Decimal("450.00"),
+            volume=15000,
+            is_demo=False,
+        )
+        resp = self.client.get("/api/etfs/0050/")
+        self.assertEqual(resp.status_code, 200)
+        closes = [pt["close"] for pt in resp.json()["price_history"]]
+        self.assertNotIn(450.0, closes)
+        self.assertGreaterEqual(len(closes), 700)
