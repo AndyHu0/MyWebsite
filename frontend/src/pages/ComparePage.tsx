@@ -28,6 +28,8 @@ import {
 interface ComparePageProps {
   selectedTickers: string[];
   onSetSelectedTickers: (tickers: string[]) => void;
+  embedded?: boolean;
+  initialEtfs?: EtfItem[];
 }
 
 function parseTickersParam(raw: string | null): string[] {
@@ -52,15 +54,23 @@ function parseTickersParam(raw: string | null): string[] {
 export function ComparePage({
   selectedTickers,
   onSetSelectedTickers,
+  embedded = false,
+  initialEtfs,
 }: ComparePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [allEtfs, setAllEtfs] = useState<EtfItem[]>([]);
+  const [allEtfs, setAllEtfs] = useState<EtfItem[]>(initialEtfs ?? []);
   const [compareData, setCompareData] = useState<EtfCompareResponse | null>(
     null
   );
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerQuery, setPickerQuery] = useState("");
+
+  useEffect(() => {
+    if (initialEtfs && initialEtfs.length > 0) {
+      setAllEtfs(initialEtfs);
+    }
+  }, [initialEtfs]);
 
   const urlTickers = useMemo(
     () => parseTickersParam(searchParams.get("tickers")),
@@ -77,17 +87,35 @@ export function ComparePage({
         onSetSelectedTickers(urlTickers);
       }
     } else if (selectedTickers.length >= 2) {
-      setSearchParams({ tickers: selectedTickers.join(",") }, { replace: true });
+      const nextParams: Record<string, string> = {
+        tickers: selectedTickers.join(","),
+      };
+      if (embedded) nextParams.view = "compare";
+      setSearchParams(nextParams, { replace: true });
     }
-  }, [urlTickers, selectedTickers, onSetSelectedTickers, setSearchParams]);
+  }, [urlTickers, selectedTickers, onSetSelectedTickers, setSearchParams, embedded]);
 
-  // Load full list of ETFs for selector chips
+  // Load full list of ETFs if not passed from parent
   useEffect(() => {
+    if (initialEtfs && initialEtfs.length > 0) {
+      if (
+        urlTickers.length === 0 &&
+        selectedTickers.length === 0 &&
+        initialEtfs.length >= 2
+      ) {
+        const defaults = [initialEtfs[0].ticker, initialEtfs[1].ticker];
+        onSetSelectedTickers(defaults);
+        const nextParams: Record<string, string> = { tickers: defaults.join(",") };
+        if (embedded) nextParams.view = "compare";
+        setSearchParams(nextParams, { replace: true });
+      }
+      return;
+    }
+
     const controller = new AbortController();
     fetchEtfs(controller.signal)
       .then((res) => {
         setAllEtfs(res.etfs);
-        // If neither URL nor selected state has >= 2 tickers, default to first 2 ETFs
         if (
           urlTickers.length === 0 &&
           selectedTickers.length === 0 &&
@@ -95,7 +123,9 @@ export function ComparePage({
         ) {
           const defaults = [res.etfs[0].ticker, res.etfs[1].ticker];
           onSetSelectedTickers(defaults);
-          setSearchParams({ tickers: defaults.join(",") }, { replace: true });
+          const nextParams: Record<string, string> = { tickers: defaults.join(",") };
+          if (embedded) nextParams.view = "compare";
+          setSearchParams(nextParams, { replace: true });
         }
       })
       .catch((err: unknown) => {
@@ -107,7 +137,7 @@ export function ComparePage({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialEtfs?.length]);
 
   const activeTickers = urlTickers.length > 0 ? urlTickers : selectedTickers;
   const activeKey = activeTickers.join(",");
@@ -208,11 +238,10 @@ export function ComparePage({
       next = [...activeTickers, ticker];
     }
     onSetSelectedTickers(next);
-    if (next.length > 0) {
-      setSearchParams({ tickers: next.join(",") }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
-    }
+    const nextParams: Record<string, string> = {};
+    if (embedded) nextParams.view = "compare";
+    if (next.length > 0) nextParams.tickers = next.join(",");
+    setSearchParams(nextParams, { replace: true });
   };
 
   const isLeader = (list: string[] | undefined, ticker: string) =>
@@ -220,36 +249,50 @@ export function ComparePage({
 
   return (
     <div>
-      <div className="breadcrumb-bar">
-        <Link to="/etfs" className="back-link">
-          <ArrowLeftIcon size={16} />
-          返回 ETF 總覽
-        </Link>
+      {!embedded && (
+        <>
+          <div className="breadcrumb-bar">
+            <Link to="/etfs" className="back-link">
+              <ArrowLeftIcon size={16} />
+              返回 ETF 總覽
+            </Link>
 
-        {activeTickers.length >= 1 && (
-          <Link
-            to={`/planner?tickers=${encodeURIComponent(activeTickers.join(","))}`}
-            className="btn btn-secondary btn-sm"
-          >
-            <CalculatorIcon size={14} />
-            帶入金額時間試算 →
-          </Link>
-        )}
-      </div>
+            {activeTickers.length >= 1 && (
+              <Link
+                to={`/planner?tickers=${encodeURIComponent(activeTickers.join(","))}`}
+                className="btn btn-secondary btn-sm"
+              >
+                <CalculatorIcon size={14} />
+                帶入金額時間試算 →
+              </Link>
+            )}
+          </div>
 
-      <header className="page-header-clean">
-        <h1>多檔並排比較</h1>
-        <p>挑選 2 至 4 檔台股 ETF，同場對照含息報酬走勢與四大面向燈號。</p>
-      </header>
+          <header className="page-header-clean">
+            <h1>多檔並排比較</h1>
+            <p>挑選 2 至 4 檔台股 ETF，同場對照含息報酬走勢與四大面向燈號。</p>
+          </header>
+        </>
+      )}
 
       <section className="compare-selector-panel" aria-label="選擇比較標的">
         <div className="compare-selector-head">
           <span className="match-counter tabular-nums">
             已選擇 <strong>{activeTickers.length}</strong> / 4 檔（需選 2–4 檔）
           </span>
-          <span className="filter-inline-label">
-            網址已同步更新，可直接分享目前比較組合
-          </span>
+          {embedded && activeTickers.length >= 1 ? (
+            <Link
+              to={`/planner?tickers=${encodeURIComponent(activeTickers.join(","))}`}
+              className="btn btn-secondary btn-sm"
+            >
+              <CalculatorIcon size={14} />
+              帶入金額時間試算 →
+            </Link>
+          ) : (
+            <span className="filter-inline-label">
+              網址已同步更新，可直接分享目前比較組合
+            </span>
+          )}
         </div>
 
         <div className="compare-selected-row" aria-label="目前選取的比較標的">

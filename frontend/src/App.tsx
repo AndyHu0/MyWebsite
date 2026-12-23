@@ -6,16 +6,15 @@ import {
   NavLink,
   Route,
   Routes,
+  useLocation,
 } from "react-router-dom";
 import {
   BookOpenIcon,
   BrandMarkIcon,
-  CompareIcon,
   ExternalLinkIcon,
   SlidersIcon,
   SparklesIcon,
 } from "./components/Icons";
-import { ComparePage } from "./pages/ComparePage";
 import { DetailPage } from "./pages/DetailPage";
 import { GuidePage } from "./pages/GuidePage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -39,6 +38,13 @@ function loadInitialTickers(): string[] {
     // Ignore storage read errors in restricted environments.
   }
   return [];
+}
+
+function CompareRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("view", "compare");
+  return <Navigate to={`/etfs?${params.toString()}`} replace />;
 }
 
 export function App() {
@@ -71,11 +77,6 @@ export function App() {
   const handleClearCompare = useCallback(() => {
     setSelectedTickers([]);
   }, []);
-
-  const compareHref =
-    selectedTickers.length >= 2
-      ? `/compare?tickers=${encodeURIComponent(selectedTickers.join(","))}`
-      : "/compare";
 
   return (
     <BrowserRouter>
@@ -118,17 +119,7 @@ export function App() {
                 }
               >
                 <SlidersIcon size={15} />
-                ETF 總覽
-              </NavLink>
-
-              <NavLink
-                to={compareHref}
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <CompareIcon size={15} />
-                並排比較
+                ETF 總覽與比較
                 {selectedTickers.length > 0 && (
                   <span className="nav-count-pill tabular-nums">
                     {selectedTickers.length}
@@ -158,6 +149,7 @@ export function App() {
                 <OverviewPage
                   selectedTickers={selectedTickers}
                   onToggleCompare={handleToggleCompare}
+                  onSetSelectedTickers={setSelectedTickers}
                   onClearCompare={handleClearCompare}
                 />
               }
@@ -172,15 +164,7 @@ export function App() {
                 />
               }
             />
-            <Route
-              path="/compare"
-              element={
-                <ComparePage
-                  selectedTickers={selectedTickers}
-                  onSetSelectedTickers={setSelectedTickers}
-                />
-              }
-            />
+            <Route path="/compare" element={<CompareRedirect />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

@@ -125,7 +125,7 @@ export function DetailPage({
               className="btn btn-primary btn-sm"
               onClick={() =>
                 navigate(
-                  `/compare?tickers=${encodeURIComponent(
+                  `/etfs?view=compare&tickers=${encodeURIComponent(
                     selectedTickers.join(",")
                   )}`
                 )
