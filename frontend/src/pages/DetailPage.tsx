@@ -80,8 +80,8 @@ export function DetailPage({
       <div className="state-card">
         <h3>找不到這檔台股 ETF</h3>
         <p>{error ?? "請確認 ETF 代號是否正確。"}</p>
-        <Link to="/" className="btn btn-primary">
-          返回台股 ETF 總覽
+        <Link to="/etfs" className="btn btn-primary">
+          返回 ETF 總覽
         </Link>
       </div>
     );
@@ -95,9 +95,9 @@ export function DetailPage({
   return (
     <div>
       <div className="breadcrumb-bar">
-        <Link to="/" className="back-link">
+        <Link to="/etfs" className="back-link">
           <ArrowLeftIcon size={16} />
-          返回台股 ETF 總覽與篩選
+          返回 ETF 總覽
         </Link>
 
         <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }}>
@@ -281,10 +281,7 @@ export function DetailPage({
       )}
 
       <section aria-label="基礎投資介紹">
-        <h2 className="section-heading">基礎投資介紹與特性說明</h2>
-        <p className="section-subcopy">
-          以下內容由後端 Markdown 經安全白名單清理後呈現，僅供課程教學參考。
-        </p>
+        <h2 className="section-heading">基礎投資介紹</h2>
         <article
           className="markdown-article"
           // overview_html is sanitized server-side via nh3 allowlist.

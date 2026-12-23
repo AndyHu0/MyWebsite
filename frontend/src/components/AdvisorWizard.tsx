@@ -15,7 +15,7 @@ import {
   type QuestionId,
 } from "../data/advisorQuestions";
 import type { AdvisorProfile, QaTranscriptEntry } from "../types/etf";
-import { ArrowLeftIcon, CalculatorIcon, SparklesIcon } from "./Icons";
+import { ArrowLeftIcon, SparklesIcon } from "./Icons";
 
 interface AdvisorWizardProps {
   loading: boolean;
@@ -25,7 +25,6 @@ interface AdvisorWizardProps {
     profile: AdvisorProfile,
     transcript: QaTranscriptEntry[]
   ) => void;
-  onSkipToSimulator: () => void;
 }
 
 export function AdvisorWizard({
@@ -33,7 +32,6 @@ export function AdvisorWizard({
   aiConfigured,
   aiModel,
   onSubmit,
-  onSkipToSimulator,
 }: AdvisorWizardProps) {
   const [answers, setAnswers] = useState<AdvisorAnswers>({});
   const [currentId, setCurrentId] = useState<QuestionId>("experience");
@@ -89,30 +87,20 @@ export function AdvisorWizard({
     );
 
   return (
-    <section className="wizard-card" aria-label="動態分支問答與 AI 解析引導">
+    <section className="wizard-card" aria-label="動態分支問答">
       <div className="wizard-top-bar">
-        <div className="wizard-status-row">
-          <span className="wizard-step-pill tabular-nums">
-            <SparklesIcon size={14} />
-            動態問答第 {stepNumber} / {totalSteps} 步
-          </span>
-          <span className="wizard-engine-pill">
-            {aiConfigured === true
-              ? `Google Gemini (${aiModel}) 已就緒`
-              : aiConfigured === false
-              ? "離線規則參考模式（未設定 GEMINI_API_KEY）"
-              : "正在檢查 AI 引擎狀態…"}
-          </span>
-        </div>
+        <span className="wizard-step-pill tabular-nums">
+          步驟 {stepNumber} / {totalSteps}
+        </span>
 
-        <button
-          type="button"
-          className="wizard-skip-btn"
-          onClick={onSkipToSimulator}
-        >
-          <CalculatorIcon size={14} />
-          跳過問答，直接手動試算 ↓
-        </button>
+        {aiConfigured !== null && (
+          <span className="wizard-engine-status">
+            <span
+              className={`engine-dot ${aiConfigured ? "engine-dot--live" : ""}`}
+            />
+            {aiConfigured ? `Gemini (${aiModel})` : "離線規則模式"}
+          </span>
+        )}
       </div>
 
       <div className="wizard-progress-track" aria-hidden="true">
@@ -130,7 +118,7 @@ export function AdvisorWizard({
               type="button"
               className="wizard-crumb-chip"
               onClick={() => setCurrentId(item.id)}
-              title="點擊返回修改此題"
+              title="點擊返回修改"
             >
               {item.label}
             </button>
@@ -139,9 +127,7 @@ export function AdvisorWizard({
       )}
 
       <div className="wizard-body">
-        <div className="wizard-eyebrow">{currentQuestion.eyebrow}</div>
         <h2 className="wizard-title">{currentQuestion.title}</h2>
-        <p className="wizard-subtitle">{currentQuestion.subtitle}</p>
 
         {currentQuestion.kind === "choice" && currentQuestion.options ? (
           <div className="wizard-options-grid">
@@ -166,7 +152,7 @@ export function AdvisorWizard({
             {(fundingMode === "lump_sum" || fundingMode === "both") && (
               <div className="wizard-field-group">
                 <label className="wizard-field-label" htmlFor="wizard-initial-amt">
-                  {fundingMode === "both" ? "起始單筆投入金額（新台幣）" : "單筆投入總額（新台幣）"}
+                  {fundingMode === "both" ? "起始單筆金額（NT$）" : "單筆投入總額（NT$）"}
                 </label>
                 <div className="preset-chips-row">
                   {PRESET_LUMP_AMOUNTS.map((amt) => (
@@ -204,7 +190,7 @@ export function AdvisorWizard({
 
             {fundingMode === "lump_sum" && (
               <div className="wizard-field-group">
-                <span className="wizard-field-label">偏好的進場節奏</span>
+                <span className="wizard-field-label">進場節奏</span>
                 <div className="preset-chips-row">
                   <button
                     type="button"
@@ -215,7 +201,7 @@ export function AdvisorWizard({
                       setBudget((b) => ({ ...b, lumpPacing: "split_3_6m" }))
                     }
                   >
-                    分 3–6 個月分批進場（降低買在高點壓力）
+                    分 3–6 個月分批進場
                   </button>
                   <button
                     type="button"
@@ -226,7 +212,7 @@ export function AdvisorWizard({
                       setBudget((b) => ({ ...b, lumpPacing: "once" }))
                     }
                   >
-                    一次進場（提早參與市場複利）
+                    一次進場
                   </button>
                 </div>
               </div>
@@ -235,7 +221,7 @@ export function AdvisorWizard({
             {(fundingMode === "dca" || fundingMode === "both") && (
               <div className="wizard-field-group">
                 <label className="wizard-field-label" htmlFor="wizard-monthly-amt">
-                  每月定期定額金額（新台幣）
+                  每月定期定額（NT$）
                 </label>
                 <div className="preset-chips-row">
                   {PRESET_MONTHLY_AMOUNTS.map((amt) => (
@@ -272,7 +258,7 @@ export function AdvisorWizard({
             )}
 
             <div className="wizard-field-group">
-              <span className="wizard-field-label">預計投資時間長度</span>
+              <span className="wizard-field-label">預計投資時間</span>
               <div className="preset-chips-row">
                 {PRESET_YEARS.map((yr) => (
                   <button
@@ -291,14 +277,14 @@ export function AdvisorWizard({
 
             <div className="wizard-field-group">
               <label className="wizard-field-label" htmlFor="wizard-extra-note">
-                還有什麼自身狀況想補充給 AI？（選填，最多 300 字）
+                補充說明（選填）
               </label>
               <textarea
                 id="wizard-extra-note"
                 rows={2}
                 maxLength={300}
                 className="wizard-textarea"
-                placeholder="例如：我是大三學生想存畢業後第一桶金、或是手上已經有 0050 想搭配不同風格標的…"
+                placeholder="例如：大三學生想存畢業基金、已持有 0050 想搭配另一檔…"
                 value={budget.extraNote}
                 onChange={(e) =>
                   setBudget((b) => ({ ...b, extraNote: e.target.value }))
@@ -313,9 +299,7 @@ export function AdvisorWizard({
                 disabled={loading}
               >
                 <SparklesIcon size={16} />
-                {loading
-                  ? "正在結合站內數據產生個人化解析…"
-                  : "產生 AI 個人化解析並連動試算 →"}
+                {loading ? "正在產生個人化解析…" : "產生 AI 解析與買法建議"}
               </button>
             </div>
           </form>

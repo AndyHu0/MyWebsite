@@ -221,9 +221,9 @@ export function ComparePage({
   return (
     <div>
       <div className="breadcrumb-bar">
-        <Link to="/" className="back-link">
+        <Link to="/etfs" className="back-link">
           <ArrowLeftIcon size={16} />
-          返回台股 ETF 總覽與篩選
+          返回 ETF 總覽
         </Link>
 
         {activeTickers.length >= 1 && (
@@ -232,20 +232,14 @@ export function ComparePage({
             className="btn btn-secondary btn-sm"
           >
             <CalculatorIcon size={14} />
-            用這組標的做金額時間試算 →
+            帶入金額時間試算 →
           </Link>
         )}
       </div>
 
-      <header className="editorial-hero">
-        <div>
-          <div className="hero-eyebrow">並排比較・含息還原走勢</div>
-          <h1 className="hero-title">台股 ETF 多檔並排比較</h1>
-          <p className="hero-lead">
-            同時挑選 2 至 4 檔台股 ETF，將不同股價正規化至共同起始日 0.00%
-            觀察相對走勢，並逐項對照基本面、籌碼面、技術面、環境面四大面向燈號與關鍵數據。表格僅高亮單項領先指標，不進行加權總分排名。
-          </p>
-        </div>
+      <header className="page-header-clean">
+        <h1>多檔並排比較</h1>
+        <p>挑選 2 至 4 檔台股 ETF，同場對照含息報酬走勢與四大面向燈號。</p>
       </header>
 
       <section className="compare-selector-panel" aria-label="選擇比較標的">

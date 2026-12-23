@@ -135,8 +135,8 @@ python manage.py createsuperuser
 2. 在自己電腦另開一個 **全新終端機 B**（保持校內 VPN 連線），貼上 `ssh -NT ...` 整行指令並輸入 Ubuntu 密碼、保持視窗開啟。
    *(若出現 `Address already in use`，在終端機 A 改執行 `~/bin/course-tunnel <下一個埠號>` 再重連。)*
 3. 在本機瀏覽器開啟對應網址檢查各頁面：
-   * 首頁總覽與篩選：`http://localhost:<LOCAL_PORT>/`
-   * 新手認識 ETF：`http://localhost:<LOCAL_PORT>/guide`
+   * 認識 ETF（首頁）：`http://localhost:<LOCAL_PORT>/`
    * 試算與 AI 解析：`http://localhost:<LOCAL_PORT>/planner`
+   * ETF 總覽與篩選：`http://localhost:<LOCAL_PORT>/etfs`
    * 並排比較：`http://localhost:<LOCAL_PORT>/compare`
-   * 管理後台：`http://localhost:<LOCAL_PORT>/admin/`
+   * 管理後台（含 AI 服務設定）：`http://localhost:<LOCAL_PORT>/admin/`

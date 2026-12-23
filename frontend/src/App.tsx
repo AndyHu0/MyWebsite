@@ -84,30 +84,15 @@ export function App() {
           <div className="site-header-inner">
             <Link to="/" className="brand-link">
               <span className="brand-mark">
-                <BrandMarkIcon size={19} />
+                <BrandMarkIcon size={18} />
               </span>
-              <span className="brand-text">
-                <span className="brand-title">台股 ETF 評析比較</span>
-                <span className="brand-subtitle">
-                  TAIWAN ETF QUANTITATIVE GUIDE
-                </span>
-              </span>
+              <span className="brand-title">台股 ETF 指南</span>
             </Link>
 
             <nav className="site-nav" aria-label="主導覽列">
               <NavLink
                 to="/"
                 end
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <SlidersIcon size={15} />
-                總覽與篩選
-              </NavLink>
-
-              <NavLink
-                to="/guide"
                 className={({ isActive }) =>
                   `nav-link ${isActive ? "active" : ""}`
                 }
@@ -124,6 +109,16 @@ export function App() {
               >
                 <SparklesIcon size={15} />
                 試算與 AI 解析
+              </NavLink>
+
+              <NavLink
+                to="/etfs"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
+              >
+                <SlidersIcon size={15} />
+                ETF 總覽
               </NavLink>
 
               <NavLink
@@ -155,8 +150,10 @@ export function App() {
 
         <main className="main-container">
           <Routes>
+            <Route path="/" element={<GuidePage />} />
+            <Route path="/guide" element={<Navigate to="/" replace />} />
             <Route
-              path="/"
+              path="/etfs"
               element={
                 <OverviewPage
                   selectedTickers={selectedTickers}
@@ -165,14 +162,7 @@ export function App() {
                 />
               }
             />
-            <Route
-              path="/guide"
-              element={<GuidePage />}
-            />
-            <Route
-              path="/planner"
-              element={<PlannerPage />}
-            />
+            <Route path="/planner" element={<PlannerPage />} />
             <Route
               path="/etf/:ticker"
               element={
@@ -197,12 +187,9 @@ export function App() {
 
         <footer className="site-footer">
           <div className="site-footer-inner">
-            <div className="footer-disclaimer">
-              本網站資料與燈號判定僅供物件導向程式設計課程教學與研究參考，不構成任何投資建議。
-            </div>
-            <div>
-              所有報價均為新台幣（TWD）計價，漲跌色彩依台股慣例採紅漲綠跌；基本面、籌碼面、技術面、環境面四大面向三級燈號獨立呈現，不提供任何單一總分或綜合排名。
-            </div>
+            <span>
+              本網站資料與試算結果僅供課程教學與研究參考，不構成投資建議・全台幣計價（紅漲綠跌），四大面向獨立呈現不打單一總分。
+            </span>
           </div>
         </footer>
       </div>

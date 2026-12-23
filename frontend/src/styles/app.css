@@ -2509,3 +2509,355 @@
     height: 270px;
   }
 }
+
+
+/* ============================================================
+   Clean Redesign: Landing Guide, Collapsible Filters & 2-Tab Planner
+   ============================================================ */
+
+.btn-lg {
+  padding: 0.72rem 1.35rem;
+  font-size: 0.96rem;
+}
+
+.btn--active {
+  background-color: var(--accent-terracotta-soft);
+  border-color: var(--accent-terracotta);
+  color: var(--accent-terracotta);
+}
+
+.landing-hero {
+  padding: 2.2rem 0 2.6rem;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 2.4rem;
+}
+
+.landing-title {
+  font-size: clamp(2.1rem, 4vw, 3rem);
+  line-height: 1.2;
+  margin-bottom: 0.9rem;
+}
+
+.landing-lead {
+  margin: 0 0 1.6rem;
+  max-width: 600px;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: var(--ink-secondary);
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.page-header-clean {
+  margin-bottom: 1.5rem;
+}
+
+.page-header-clean h1 {
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  line-height: 1.25;
+  margin-bottom: 0.4rem;
+}
+
+.page-header-clean p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.96rem;
+}
+
+.clean-section {
+  margin-bottom: 2.6rem;
+}
+
+.clean-section-title {
+  font-size: 1.35rem;
+  margin-bottom: 1.05rem;
+}
+
+.basics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.category-clean-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.clean-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 1.4rem 1.45rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.clean-card h3 {
+  font-size: 1.18rem;
+}
+
+.clean-card p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+/* Streamlined Filter Bar */
+
+.filter-panel--clean {
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.filter-primary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.filter-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.filter-advanced-drawer {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.filter-advanced-drawer .sliders-grid {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* Streamlined ETF Cards */
+
+.etf-card--clean {
+  gap: 0.9rem;
+}
+
+.etf-summary--compact {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.9rem;
+}
+
+.etf-badges-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background-color: var(--bg-card-subtle);
+  border-radius: 10px;
+}
+
+.etf-badge-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.etf-badge-name {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+/* 2-Tab Clean Planner */
+
+.planner-primary-tabs {
+  display: inline-flex;
+  gap: 0.4rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 0.3rem;
+  margin-bottom: 1.5rem;
+}
+
+.planner-primary-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.2rem;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.94rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.planner-primary-tab.active {
+  background-color: var(--bg-card);
+  color: var(--ink-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(20, 20, 19, 0.08);
+}
+
+.wizard-engine-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.engine-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--badge-moderate-dot);
+}
+
+.engine-dot--live {
+  background-color: var(--badge-good-dot);
+}
+
+.ai-preview-metrics--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sim-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.sim-mode-pills {
+  display: inline-flex;
+  gap: 0.3rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  padding: 0.22rem;
+}
+
+.sim-mode-pill {
+  border: none;
+  background: transparent;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.sim-mode-pill.active {
+  background-color: var(--bg-card);
+  color: var(--ink-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08);
+}
+
+.sim-picker-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sim-selected-and-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.compare-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.sim-search-field {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.sim-divider {
+  height: 1px;
+  background-color: var(--border-subtle);
+}
+
+.sim-clean-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.sim-clean-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.sim-clean-stats span {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.sim-clean-stats strong {
+  font-size: 0.92rem;
+}
+
+.sim-card-foot {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.site-footer {
+  padding: 1.15rem 1.5rem;
+}
+
+.site-footer-inner {
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 960px) {
+  .basics-grid,
+  .category-clean-grid,
+  .ai-preview-metrics--3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .planner-primary-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .planner-primary-tab {
+    flex: 1;
+    justify-content: center;
+  }
+}

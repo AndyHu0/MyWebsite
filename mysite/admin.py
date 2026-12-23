@@ -5,6 +5,10 @@ from django.urls import reverse
 
 from .models import AISettings, ETF, PriceRecord
 
+admin.site.site_header = "台股 ETF 指南・管理後台"
+admin.site.site_title = "台股 ETF 管理後台"
+admin.site.index_title = "站台資料與 AI 設定"
+
 
 class PriceRecordInline(admin.TabularInline):
     model = PriceRecord

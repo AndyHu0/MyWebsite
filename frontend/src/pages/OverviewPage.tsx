@@ -4,13 +4,9 @@ import { fetchEtfs } from "../api/etfApi";
 import { BadgeLevel } from "../components/BadgeLevel";
 import { FilterPanel } from "../components/FilterPanel";
 import {
-  BookOpenIcon,
   CalculatorIcon,
-  ChartIcon,
   CheckIcon,
   CompareIcon,
-  InfoIcon,
-  SparklesIcon,
 } from "../components/Icons";
 import { DIMENSION_ORDER, type EtfItem } from "../types/etf";
 import {
@@ -20,9 +16,7 @@ import {
 } from "../utils/filterEtfs";
 import {
   formatAum,
-  formatDateTime,
   formatPrice,
-  formatSignedNumber,
   formatSignedPct,
   getTaiwanTrendClass,
 } from "../utils/format";
@@ -43,7 +37,6 @@ export function OverviewPage({
 }: OverviewPageProps) {
   const navigate = useNavigate();
   const [etfs, setEtfs] = useState<EtfItem[]>([]);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<EtfFilterState>(DEFAULT_ETF_FILTER);
@@ -57,7 +50,6 @@ export function OverviewPage({
     fetchEtfs(controller.signal)
       .then((data) => {
         setEtfs(data.etfs);
-        setLastUpdatedAt(data.last_updated_at);
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") {
@@ -79,7 +71,6 @@ export function OverviewPage({
     [etfs, filter]
   );
 
-  // Reset to page 1 whenever filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [filter]);
@@ -117,46 +108,10 @@ export function OverviewPage({
 
   return (
     <div>
-      <header className="editorial-hero">
-        <div>
-          <div className="hero-eyebrow">
-            <InfoIcon size={14} />
-            台灣股市 ETF 量化評析・全台幣計價
-          </div>
-          <h1 className="hero-title">台股 ETF 總覽與條件篩選</h1>
-          <p className="hero-lead">
-            透過即時滑桿篩選費用率、殖利率、基金規模與波動度，並以公開透明的「基本面、籌碼面、技術面、環境面」四大面向三級燈號檢視各檔
-            ETF 特性。本站不計算單一總分，協助你依自身投資目標客觀並排比較。
-          </p>
-        </div>
-
-        <div className="hero-meta-box tabular-nums">
-          <span>
-            收錄標的：<strong>{etfs.length} 檔台股 ETF</strong>
-          </span>
-          <span>
-            報價更新：<strong>{formatDateTime(lastUpdatedAt)}</strong>
-          </span>
-          <span>僅顯示後端排程快取報價（台股慣例：紅漲綠跌）</span>
-        </div>
+      <header className="page-header-clean">
+        <h1>台股 ETF 總覽</h1>
+        <p>瀏覽各檔最新收盤價與四大面向燈號，點進詳情可檢視完整走勢與指標。</p>
       </header>
-
-      <section className="onboarding-strip" aria-label="新手入門與試算導覽">
-        <div className="onboarding-strip-text">
-          <strong>第一次接觸台股 ETF？</strong>
-          <span>先看 3 分鐘白話圖解，或直接做動態問答讓 AI 幫你規劃並對照投入金額與時間。</span>
-        </div>
-        <div className="onboarding-strip-actions">
-          <Link to="/guide" className="btn btn-secondary btn-sm">
-            <BookOpenIcon size={14} />
-            認識 ETF
-          </Link>
-          <Link to="/planner" className="btn btn-primary btn-sm">
-            <SparklesIcon size={14} />
-            試算與 AI 解析 →
-          </Link>
-        </div>
-      </section>
 
       <FilterPanel
         filter={filter}
@@ -170,14 +125,11 @@ export function OverviewPage({
       {loading ? (
         <div className="state-card">
           <h3>正在載入台股 ETF 資料…</h3>
-          <p>請稍候片刻。</p>
         </div>
       ) : filteredEtfs.length === 0 ? (
         <div className="state-card">
-          <h3>沒有符合目前條件的台股 ETF</h3>
-          <p>
-            目前的滑桿門檻或燈號條件較為嚴格，建議放寬數值或一鍵重設所有篩選條件。
-          </p>
+          <h3>沒有符合條件的台股 ETF</h3>
+          <p>可以放寬篩選條件，或一鍵恢復預設清單。</p>
           <button
             type="button"
             className="btn btn-primary"
@@ -197,7 +149,9 @@ export function OverviewPage({
               return (
                 <article
                   key={etf.ticker}
-                  className={`etf-card ${isSelected ? "etf-card--selected" : ""}`}
+                  className={`etf-card etf-card--clean ${
+                    isSelected ? "etf-card--selected" : ""
+                  }`}
                 >
                   <div className="etf-card-header">
                     <div>
@@ -220,8 +174,6 @@ export function OverviewPage({
                         <span>{etf.dividend_frequency_label}</span>
                         <span>·</span>
                         <span>規模 {formatAum(etf.aum_billion)}</span>
-                        <span>·</span>
-                        <span>{etf.price_source_label}</span>
                       </div>
                     </div>
 
@@ -230,26 +182,20 @@ export function OverviewPage({
                         {formatPrice(etf.latest_price)}
                       </div>
                       <div className={`etf-price-delta ${trendClass}`}>
-                        {formatSignedNumber(etf.price_change)} (
-                        {formatSignedPct(etf.price_change_pct)})
+                        {formatSignedPct(etf.price_change_pct)}
                       </div>
                     </div>
                   </div>
 
-                  <p className="etf-summary">{etf.summary}</p>
+                  <p className="etf-summary etf-summary--compact">{etf.summary}</p>
 
-                  <div className="etf-eval-grid">
+                  <div className="etf-badges-row">
                     {DIMENSION_ORDER.map((dimKey) => {
                       const dim = etf.evaluation[dimKey];
                       return (
-                        <div key={dimKey} className="etf-eval-item">
-                          <div className="etf-eval-top">
-                            <span className="etf-eval-title">{dim.title}</span>
-                            <BadgeLevel level={dim.level} label={dim.label} />
-                          </div>
-                          <span className="etf-eval-metric tabular-nums">
-                            {dim.metric_text}
-                          </span>
+                        <div key={dimKey} className="etf-badge-pair">
+                          <span className="etf-badge-name">{dim.title}</span>
+                          <BadgeLevel level={dim.level} label={dim.label} />
                         </div>
                       );
                     })}
@@ -272,14 +218,13 @@ export function OverviewPage({
                       }
                     >
                       {isSelected ? <CheckIcon size={15} /> : <CompareIcon size={15} />}
-                      {isSelected ? "已加入比較" : "加入比較"}
+                      {isSelected ? "已選比較" : "加入比較"}
                     </button>
 
                     <div className="etf-card-footer-links">
                       <Link
                         to={`/planner?tickers=${encodeURIComponent(etf.ticker)}`}
                         className="detail-link detail-link--subtle"
-                        title={`將 ${etf.ticker} 帶入金額與時間試算`}
                       >
                         <CalculatorIcon size={14} />
                         試算
@@ -288,8 +233,7 @@ export function OverviewPage({
                         to={`/etf/${encodeURIComponent(etf.ticker)}`}
                         className="detail-link"
                       >
-                        <ChartIcon size={15} />
-                        詳情與走勢 →
+                        詳情 →
                       </Link>
                     </div>
                   </div>
@@ -298,28 +242,29 @@ export function OverviewPage({
             })}
           </section>
 
-          <nav className="pagination-bar" aria-label="ETF 清單分頁導覽">
-            <button
-              type="button"
-              className="pagination-btn"
-              disabled={safePage <= 1}
-              onClick={() => handlePageChange(safePage - 1)}
-            >
-              上一頁
-            </button>
-            <span className="pagination-status tabular-nums">
-              第 <strong>{safePage}</strong> / <strong>{totalPages}</strong> 頁（共{" "}
-              <strong>{filteredEtfs.length}</strong> 檔）
-            </span>
-            <button
-              type="button"
-              className="pagination-btn"
-              disabled={safePage >= totalPages}
-              onClick={() => handlePageChange(safePage + 1)}
-            >
-              下一頁
-            </button>
-          </nav>
+          {totalPages > 1 && (
+            <nav className="pagination-bar" aria-label="ETF 清單分頁導覽">
+              <button
+                type="button"
+                className="pagination-btn"
+                disabled={safePage <= 1}
+                onClick={() => handlePageChange(safePage - 1)}
+              >
+                上一頁
+              </button>
+              <span className="pagination-status tabular-nums">
+                第 <strong>{safePage}</strong> / <strong>{totalPages}</strong> 頁
+              </span>
+              <button
+                type="button"
+                className="pagination-btn"
+                disabled={safePage >= totalPages}
+                onClick={() => handlePageChange(safePage + 1)}
+              >
+                下一頁
+              </button>
+            </nav>
+          )}
         </>
       )}
 
@@ -364,7 +309,7 @@ export function OverviewPage({
             >
               {selectedTickers.length < 2
                 ? "請再選 1 檔比較"
-                : `開始並排比較 (${selectedTickers.length}) →`}
+                : `開始比較 (${selectedTickers.length}) →`}
             </button>
           </div>
         </aside>

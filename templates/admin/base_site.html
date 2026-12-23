@@ -1,0 +1,326 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"台股 ETF 管理後台" }}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  /* Match frontend "溫暖的一頁紙" design system identically across light/dark */
+  :root,
+  html[data-theme="light"],
+  html[data-theme="dark"],
+  html[data-theme="auto"] {
+    --primary: #EFE9DE;
+    --secondary: #FAF9F5;
+    --accent: #CC785C;
+    --primary-fg: #141413;
+
+    --body-fg: #141413;
+    --body-bg: #FAF9F5;
+    --body-quiet-color: #5C5A54;
+    --body-medium-color: #5C5A54;
+    --body-loud-color: #141413;
+
+    --header-color: #141413;
+    --header-branding-color: #141413;
+    --header-bg: #FAF9F5;
+    --header-link-color: #5C5A54;
+
+    --breadcrumbs-fg: #5C5A54;
+    --breadcrumbs-link-fg: #141413;
+    --breadcrumbs-bg: #EFE9DE;
+
+    --link-fg: #B86549;
+    --link-hover-color: #141413;
+    --link-selected-fg: #CC785C;
+
+    --hairline-color: #E3DDD1;
+    --border-color: #D2C9B8;
+
+    --error-fg: #A63D2F;
+    --message-success-bg: #E6F2EC;
+    --message-warning-bg: #FBF3DF;
+    --message-error-bg: #FBEAE7;
+
+    --darkened-bg: #F6F3EC;
+    --selected-bg: #F7EAE4;
+    --selected-row: #F7EAE4;
+
+    --button-fg: #FFFFFF;
+    --button-bg: #CC785C;
+    --button-hover-bg: #B86549;
+    --default-button-bg: #CC785C;
+    --default-button-hover-bg: #B86549;
+    --close-button-bg: #5C5A54;
+    --close-button-hover-bg: #141413;
+    --delete-button-bg: #A63D2F;
+    --delete-button-hover-bg: #8C3024;
+
+    --object-tools-fg: #141413;
+    --object-tools-bg: #EFE9DE;
+    --object-tools-hover-bg: #E3DDD1;
+
+    --font-family-primary: "Noto Sans TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-family-monospace: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  body {
+    background-color: #FAF9F5;
+    color: #141413;
+    font-family: var(--font-family-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Hide Django's dark-theme toggle so admin always matches the warm paper frontend */
+  button.theme-toggle {
+    display: none !important;
+  }
+
+  /* Sticky warm header matching frontend site-header */
+  #header {
+    background: rgba(250, 249, 245, 0.96);
+    color: #141413;
+    border-bottom: 1px solid #E3DDD1;
+    padding: 14px 28px;
+    box-shadow: 0 1px 2px rgba(20, 20, 19, 0.03);
+  }
+
+  #branding h1,
+  #branding h1 a:link,
+  #branding h1 a:visited {
+    font-family: "Noto Serif TC", Georgia, serif;
+    font-weight: 500;
+    font-size: 1.18rem;
+    color: #141413;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: -0.01em;
+  }
+
+  .admin-brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #EFE9DE;
+    border: 1px solid #E3DDD1;
+    color: #CC785C;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  #user-tools {
+    font-size: 0.85rem;
+    color: #5C5A54;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #user-tools a,
+  #logout-form button {
+    color: #5C5A54 !important;
+    border-bottom: none !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-size: 0.85rem;
+    padding: 5px 10px;
+    border-radius: 8px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  #user-tools a:hover,
+  #logout-form button:hover {
+    background: #EFE9DE;
+    color: #141413 !important;
+  }
+
+  div.breadcrumbs {
+    background: #EFE9DE;
+    color: #5C5A54;
+    border-bottom: 1px solid #E3DDD1;
+    padding: 10px 28px;
+    font-size: 0.84rem;
+  }
+
+  div.breadcrumbs a {
+    color: #141413;
+  }
+
+  /* Headings */
+  #content h1 {
+    font-family: "Noto Serif TC", Georgia, serif;
+    font-weight: 400;
+    font-size: 1.55rem;
+    color: #141413;
+    margin-bottom: 18px;
+  }
+
+  /* Sidebar & Modules as clean warm cards */
+  #nav-sidebar {
+    background: #F6F3EC;
+    border-right: 1px solid #E3DDD1;
+  }
+
+  .module,
+  .inline-group,
+  #changelist-filter {
+    background: #FFFFFF;
+    border: 1px solid #E3DDD1;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 6px 20px rgba(20, 20, 19, 0.03);
+  }
+
+  .module h2,
+  .module caption,
+  .inline-group h2,
+  #changelist-filter h2 {
+    background: #EFE9DE;
+    color: #141413;
+    font-family: "Noto Sans TC", sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    letter-spacing: 0.02em;
+    padding: 10px 14px;
+    border-bottom: 1px solid #E3DDD1;
+  }
+
+  .module caption a.section:link,
+  .module caption a.section:visited {
+    color: #141413;
+  }
+
+  /* Forms, Inputs & Buttons */
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="url"],
+  input[type="number"],
+  textarea,
+  select,
+  .vTextField {
+    border: 1px solid #D2C9B8 !important;
+    border-radius: 8px !important;
+    background: #FFFFFF !important;
+    color: #141413 !important;
+    padding: 8px 11px !important;
+    font-size: 0.9rem;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none !important;
+    border-color: #CC785C !important;
+    box-shadow: 0 0 0 3px rgba(204, 120, 92, 0.16) !important;
+  }
+
+  .button,
+  input[type="submit"],
+  input[type="button"],
+  .submit-row input,
+  a.button {
+    border-radius: 8px !important;
+    padding: 9px 16px !important;
+    font-weight: 500 !important;
+    border: 1px solid transparent !important;
+    transition: background-color 0.15s ease !important;
+  }
+
+  .submit-row {
+    background: #F6F3EC !important;
+    border: 1px solid #E3DDD1 !important;
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+  }
+
+  .object-tools a:link,
+  .object-tools a:visited {
+    border-radius: 8px;
+    background: #EFE9DE;
+    color: #141413;
+    border: 1px solid #D2C9B8;
+  }
+
+  .object-tools a:hover {
+    background: #CC785C;
+    color: #FFFFFF;
+    border-color: #CC785C;
+  }
+
+  /* Clean centered login screen matching frontend card */
+  body.login {
+    background: #FAF9F5;
+  }
+
+  body.login #container {
+    background: #FFFFFF;
+    border: 1px solid #E3DDD1;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(20, 20, 19, 0.06);
+    margin: 90px auto 40px;
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+  }
+
+  body.login #header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid #E3DDD1;
+    justify-content: center;
+  }
+
+  body.login #content {
+    padding: 24px;
+  }
+
+  body.login .submit-row {
+    background: transparent !important;
+    border: none !important;
+    padding: 12px 0 0 !important;
+    text-align: center;
+  }
+
+  body.login .submit-row input[type="submit"] {
+    width: 100%;
+    padding: 11px 16px !important;
+    font-size: 0.95rem !important;
+  }
+
+  ul.messagelist li {
+    border-radius: 10px;
+    margin: 10px 28px 0;
+    color: #141413;
+    border: 1px solid #E3DDD1;
+  }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <span class="admin-brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M12 2.5v19" />
+        <path d="M2.5 12h19" />
+        <path d="M5.3 5.3l13.4 13.4" />
+        <path d="M18.7 5.3L5.3 18.7" />
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      </svg>
+    </span>
+    {{ site_header|default:"台股 ETF 指南・管理後台" }}
+  </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
