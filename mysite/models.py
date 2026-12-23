@@ -140,3 +140,50 @@ class PriceRecord(models.Model):
 
     def __str__(self):
         return f"{self.etf.ticker} @ {self.trade_date}: {self.close_price}"
+
+
+class AISettings(models.Model):
+    gemini_api_key = models.CharField(
+        "Google Gemini API Key",
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="輸入新金鑰即覆蓋；留空儲存會保留原本已儲存的金鑰（若要刪除請勾選下方清除選項）。",
+    )
+    gemini_model = models.CharField(
+        "Gemini 模型名稱",
+        max_length=80,
+        default="gemini-2.5-flash",
+        help_text="預設為 gemini-2.5-flash。",
+    )
+    rate_limit_per_10min = models.PositiveIntegerField(
+        "每 10 分鐘每 IP 限流次數",
+        default=10,
+        help_text="限制單一 IP 每 10 分鐘呼叫 AI 解析與追問的總次數（至少 1 次）。",
+    )
+    updated_at = models.DateTimeField("最後更新時間", auto_now=True)
+
+    class Meta:
+        verbose_name = "AI 服務設定"
+        verbose_name_plural = "AI 服務設定"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls) -> "AISettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def masked_api_key(self) -> str:
+        key = (self.gemini_api_key or "").strip()
+        if not key:
+            return "未設定（改用環境變數或離線規則參考模式）"
+        if len(key) <= 6:
+            return "已設定（****）"
+        return f"已設定（{key[:4]}••••{key[-4:]}）"
+
+    def __str__(self):
+        return f"AI 服務設定（{self.gemini_model}）"

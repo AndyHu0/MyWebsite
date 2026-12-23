@@ -50,9 +50,12 @@ git pull
 
 ## 3. 設定 Google Gemini API Key（選填；未設仍可運作）
 
-本專案內建 `.env` 自動讀取且相容課程的 `~/.config/course-django/app.env`，**二擇一**加入 `GEMINI_API_KEY` 即可啟用 Google Gemini 真實 AI 解析：
+支援三種方式設定金鑰，**優先順序為：管理後台 `/admin/` ＞ 環境變數（`app.env`／`.env`）**：
 
-### 方式 A：寫入課程設定檔（推薦，與 `deploy-django`、`course-env` 同步生效）
+### 方式 A（最推薦，免 SSH 改檔、免重啟）：直接登入管理後台填入
+完成步驟 5 的 `createsuperuser` 後，透過瀏覽器開啟 `http://localhost:<LOCAL_PORT>/admin/` 登入 → 點選左側 **「AI 服務設定」** → 貼上你的 Google Gemini API Key 按「儲存」即立刻生效並永久保留於該主機資料庫（金鑰介面具密碼遮罩且不會隨 Git 上傳）。
+
+### 方式 B：寫入課程設定檔 `~/.config/course-django/app.env`
 
 ```bash
 nano ~/.config/course-django/app.env
@@ -68,7 +71,7 @@ GEMINI_MODEL=gemini-2.5-flash
 AI_RATE_LIMIT_PER_10MIN=10
 ```
 
-### 方式 B：寫入專案根目錄 `.env`
+### 方式 C：寫入專案根目錄 `.env`
 
 ```bash
 cd ~/www/site

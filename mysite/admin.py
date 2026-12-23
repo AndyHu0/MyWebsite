@@ -1,6 +1,9 @@
+from django import forms
 from django.contrib import admin
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 
-from .models import ETF, PriceRecord
+from .models import AISettings, ETF, PriceRecord
 
 
 class PriceRecordInline(admin.TabularInline):
@@ -37,3 +40,93 @@ class ETFAdmin(admin.ModelAdmin):
         "price_source",
     )
     inlines = [PriceRecordInline]
+
+
+class AISettingsAdminForm(forms.ModelForm):
+    gemini_api_key = forms.CharField(
+        label="Google Gemini API Key",
+        required=False,
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={
+                "placeholder": "貼上新的 Gemini API Key（留空則保留目前設定）",
+                "autocomplete": "new-password",
+                "style": "width: 36em; max-width: 100%;",
+            },
+        ),
+        help_text="基於安全考量不會顯示明文金鑰。輸入新金鑰即覆蓋；留空直接儲存將保留原本已存的金鑰。",
+    )
+    clear_api_key = forms.BooleanField(
+        label="清除已儲存的 Gemini API Key",
+        required=False,
+        help_text="勾選並儲存後會清空資料庫中儲存的金鑰。",
+    )
+
+    class Meta:
+        model = AISettings
+        fields = ("gemini_api_key", "gemini_model", "rate_limit_per_10min")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._existing_api_key = (
+            (self.instance.gemini_api_key or "").strip()
+            if self.instance and self.instance.pk
+            else ""
+        )
+
+    def clean_rate_limit_per_10min(self):
+        val = self.cleaned_data.get("rate_limit_per_10min")
+        if val is None or val < 1:
+            raise forms.ValidationError("每 10 分鐘限流次數至少須為 1。")
+        return val
+
+    def clean_gemini_model(self):
+        val = (self.cleaned_data.get("gemini_model") or "").strip()
+        return val or "gemini-2.5-flash"
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if self.cleaned_data.get("clear_api_key"):
+            instance.gemini_api_key = ""
+        else:
+            submitted = (self.cleaned_data.get("gemini_api_key") or "").strip()
+            instance.gemini_api_key = submitted if submitted else self._existing_api_key
+        if commit:
+            instance.save()
+        return instance
+
+
+@admin.register(AISettings)
+class AISettingsAdmin(admin.ModelAdmin):
+    form = AISettingsAdminForm
+    list_display = (
+        "__str__",
+        "key_status",
+        "gemini_model",
+        "rate_limit_per_10min",
+        "updated_at",
+    )
+    readonly_fields = ("key_status", "updated_at")
+    fields = (
+        "key_status",
+        "gemini_api_key",
+        "clear_api_key",
+        "gemini_model",
+        "rate_limit_per_10min",
+        "updated_at",
+    )
+
+    @admin.display(description="目前金鑰狀態")
+    def key_status(self, obj: AISettings) -> str:
+        return obj.masked_api_key
+
+    def has_add_permission(self, request):
+        return not AISettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        obj = AISettings.load()
+        url = reverse("admin:mysite_aisettings_change", args=[obj.pk])
+        return HttpResponseRedirect(url)

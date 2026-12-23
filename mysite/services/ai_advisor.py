@@ -6,10 +6,11 @@ from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.utils import OperationalError, ProgrammingError
 import requests
 
 from mysite.evaluation import evaluate_etf
-from mysite.models import ETF
+from mysite.models import AISettings, ETF
 from mysite.services.simulator import (
     SimulationError,
     run_simulation,
@@ -102,9 +103,32 @@ class AiRateLimitError(AiAdvisorError):
         super().__init__(message, status_code=429)
 
 
+def _resolve_runtime_config() -> tuple[str, str, int]:
+    """Resolve (api_key, model, rate_limit) with Django Admin AISettings overriding env vars."""
+    env_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    env_model = (
+        getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
+    ).strip()
+    env_limit = max(1, int(getattr(settings, "AI_RATE_LIMIT_PER_10MIN", 10) or 10))
+
+    db_cfg = None
+    try:
+        db_cfg = AISettings.objects.filter(pk=1).first()
+    except (OperationalError, ProgrammingError):
+        db_cfg = None
+
+    if db_cfg is None:
+        return env_key, env_model, env_limit
+
+    db_key = (db_cfg.gemini_api_key or "").strip()
+    api_key = db_key if db_key else env_key
+    model = (db_cfg.gemini_model or "").strip() or env_model
+    rate_limit = max(1, int(db_cfg.rate_limit_per_10min or env_limit))
+    return api_key, model, rate_limit
+
+
 def get_ai_status() -> dict[str, Any]:
-    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
-    model = (getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash").strip()
+    api_key, model, _ = _resolve_runtime_config()
     return {
         "configured": bool(api_key),
         "model": model,
@@ -112,7 +136,7 @@ def get_ai_status() -> dict[str, Any]:
 
 
 def check_rate_limit(client_ip: str) -> None:
-    limit = int(getattr(settings, "AI_RATE_LIMIT_PER_10MIN", 10) or 10)
+    _, _, limit = _resolve_runtime_config()
     key = f"ai_rl:{client_ip or 'unknown'}"
     now = time.time()
     timestamps = cache.get(key) or []
@@ -275,12 +299,11 @@ def _call_gemini_json(
     session: requests.Session | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Call Google Gemini REST API using x-goog-api-key header. Returns (json_obj, error_reason)."""
-    status = get_ai_status()
-    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    api_key, model, _ = _resolve_runtime_config()
     if not api_key:
-        return None, "尚未於伺服器設定 GEMINI_API_KEY，已自動切換至離線規則參考模式。"
+        return None, "尚未設定 GEMINI_API_KEY（可登入 /admin/「AI 服務設定」填入），已自動切換至離線規則參考模式。"
 
-    url = GEMINI_ENDPOINT_TEMPLATE.format(model=status["model"])
+    url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
     body = {
         "systemInstruction": {"parts": [{"text": system_instruction}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],

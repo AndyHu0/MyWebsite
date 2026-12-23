@@ -536,3 +536,101 @@ class AiAdvisorServiceAndAPITests(TestCase):
         # Only a single opening and closing delimiter pair wrapping all untrusted client data
         self.assertEqual(prompt_text.count("<untrusted_user_input>"), 1)
         self.assertEqual(prompt_text.count("</untrusted_user_input>"), 1)
+
+    @override_settings(GEMINI_API_KEY="")
+    def test_admin_ai_settings_singleton_preserves_key_on_blank_and_clears_when_checked(self):
+        from django.contrib.auth import get_user_model
+        from mysite.models import AISettings
+
+        User = get_user_model()
+        admin_user = User.objects.create_superuser(
+            username="testadmin", email="admin@example.com", password="testpassword123"
+        )
+        self.client.force_login(admin_user)
+
+        # Visiting changelist creates singleton and redirects straight to change form
+        resp_list = self.client.get("/admin/mysite/aisettings/", follow=True)
+        self.assertEqual(resp_list.status_code, 200)
+        change_url = "/admin/mysite/aisettings/1/change/"
+        self.assertTrue(resp_list.redirect_chain[-1][0].endswith(change_url))
+
+        # 1. Save a new API key via Admin form
+        resp_save = self.client.post(
+            change_url,
+            {
+                "gemini_api_key": "AIzaTestKey987654",
+                "gemini_model": "gemini-2.5-flash",
+                "rate_limit_per_10min": "12",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_save.status_code, 200)
+        cfg = AISettings.objects.get(pk=1)
+        self.assertEqual(cfg.gemini_api_key, "AIzaTestKey987654")
+        self.assertEqual(cfg.rate_limit_per_10min, 12)
+
+        # Plaintext key must never appear in HTML form or /api/ai/status/
+        html_after = self.client.get(change_url).content.decode("utf-8")
+        self.assertNotIn("AIzaTestKey987654", html_after)
+        self.assertIn("AIza••••7654", html_after)
+
+        st = self.client.get("/api/ai/status/")
+        self.assertEqual(st.json()["configured"], True)
+        self.assertNotIn("AIzaTestKey987654", st.content.decode("utf-8"))
+
+        # 2. Saving with blank gemini_api_key must preserve existing key
+        self.client.post(
+            change_url,
+            {
+                "gemini_api_key": "",
+                "gemini_model": "gemini-2.5-pro",
+                "rate_limit_per_10min": "15",
+            },
+            follow=True,
+        )
+        cfg.refresh_from_db()
+        self.assertEqual(cfg.gemini_api_key, "AIzaTestKey987654")
+        self.assertEqual(cfg.gemini_model, "gemini-2.5-pro")
+        self.assertEqual(cfg.rate_limit_per_10min, 15)
+
+        # 3. Checking clear_api_key removes saved key
+        self.client.post(
+            change_url,
+            {
+                "gemini_api_key": "",
+                "clear_api_key": "on",
+                "gemini_model": "gemini-2.5-flash",
+                "rate_limit_per_10min": "10",
+            },
+            follow=True,
+        )
+        cfg.refresh_from_db()
+        self.assertEqual(cfg.gemini_api_key, "")
+        self.assertEqual(self.client.get("/api/ai/status/").json()["configured"], False)
+
+    @override_settings(GEMINI_API_KEY="env-old-key", GEMINI_MODEL="gemini-2.5-flash")
+    @patch("mysite.services.ai_advisor.requests.Session.post")
+    def test_db_ai_settings_overrides_env_key_for_gemini_call(self, mock_post):
+        from mysite.models import AISettings
+
+        AISettings.objects.create(
+            pk=1,
+            gemini_api_key="db-admin-key-9999",
+            gemini_model="gemini-2.5-pro",
+            rate_limit_per_10min=10,
+        )
+        mock_post.return_value = _mock_gemini_http_response(
+            {"answer": "使用後台金鑰成功", "key_points": ["ok"]}
+        )
+
+        resp = self.client.post(
+            "/api/ai/followup/",
+            data=json.dumps({"question": "測試後台金鑰"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["source"], "gemini")
+        called_url = mock_post.call_args.args[0]
+        called_headers = mock_post.call_args.kwargs.get("headers", {})
+        self.assertIn("gemini-2.5-pro", called_url)
+        self.assertEqual(called_headers.get("x-goog-api-key"), "db-admin-key-9999")
