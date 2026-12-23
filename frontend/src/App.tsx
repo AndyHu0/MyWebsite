@@ -8,14 +8,18 @@ import {
   Routes,
 } from "react-router-dom";
 import {
+  BookOpenIcon,
   BrandMarkIcon,
   CompareIcon,
   ExternalLinkIcon,
   SlidersIcon,
+  SparklesIcon,
 } from "./components/Icons";
 import { ComparePage } from "./pages/ComparePage";
 import { DetailPage } from "./pages/DetailPage";
+import { GuidePage } from "./pages/GuidePage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { PlannerPage } from "./pages/PlannerPage";
 
 const STORAGE_KEY = "tw_etf_compare_tickers";
 
@@ -103,6 +107,26 @@ export function App() {
               </NavLink>
 
               <NavLink
+                to="/guide"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
+              >
+                <BookOpenIcon size={15} />
+                認識 ETF
+              </NavLink>
+
+              <NavLink
+                to="/planner"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
+              >
+                <SparklesIcon size={15} />
+                試算與 AI 解析
+              </NavLink>
+
+              <NavLink
                 to={compareHref}
                 className={({ isActive }) =>
                   `nav-link ${isActive ? "active" : ""}`
@@ -140,6 +164,14 @@ export function App() {
                   onClearCompare={handleClearCompare}
                 />
               }
+            />
+            <Route
+              path="/guide"
+              element={<GuidePage />}
+            />
+            <Route
+              path="/planner"
+              element={<PlannerPage />}
             />
             <Route
               path="/etf/:ticker"
