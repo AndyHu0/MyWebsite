@@ -167,6 +167,16 @@ class AISettings(models.Model):
         default=10,
         help_text="限制單一 IP 每 10 分鐘呼叫 AI 解析與追問的總次數（至少 1 次）。",
     )
+    auto_refresh_quotes = models.BooleanField(
+        "開啟前台自動即時更新報價",
+        default=True,
+        help_text="勾選後，訪客開啟單檔 ETF 詳情頁若報價超過冷卻時間，後端會自動向 Yahoo Finance 拉取最新盤中／收盤價。",
+    )
+    quote_refresh_minutes = models.PositiveIntegerField(
+        "即時報價自動更新冷卻（分鐘）",
+        default=15,
+        help_text="同一檔 ETF 在此分鐘數內最多向外部抓取一次（預設 15 分鐘，防止被報價源限流）。",
+    )
     updated_at = models.DateTimeField("最後更新時間", auto_now=True)
 
     class Meta:

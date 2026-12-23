@@ -382,3 +382,56 @@ class MarketDataServiceTests(TestCase):
             finally:
                 os.environ.pop("TEST_DOTENV_A", None)
                 os.environ.pop("TEST_DOTENV_B", None)
+
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_refresh_etf_if_stale_updates_once_within_cooldown_and_preserves_history(
+        self, mock_fetch
+    ):
+        from django.core.cache import cache
+        from django.utils import timezone
+        from mysite.services.market_data import refresh_etf_if_stale
+
+        cache.clear()
+        mock_fetch.return_value = _sample_payload()
+        etf = self._create_etf(ticker="0050")
+        etf.price_updated_at = timezone.now() - timedelta(minutes=30)
+        etf.save(update_fields=["price_updated_at"])
+
+        # Older live record should be preserved when 5d refresh runs
+        PriceRecord.objects.create(
+            etf=etf,
+            trade_date=date(2025, 1, 2),
+            close_price=Decimal("150.00"),
+            adj_close_price=Decimal("145.00"),
+            volume=8000,
+            is_demo=False,
+        )
+
+        refreshed = refresh_etf_if_stale(etf)
+        self.assertTrue(refreshed)
+        self.assertEqual(mock_fetch.call_count, 1)
+        self.assertEqual(mock_fetch.call_args.kwargs.get("range_str"), "5d")
+
+        etf.refresh_from_db()
+        self.assertEqual(etf.latest_price, Decimal("195.50"))
+        self.assertTrue(
+            etf.price_records.filter(trade_date=date(2025, 1, 2), is_demo=False).exists()
+        )
+
+        # Second immediate call hits cooldown and does NOT fetch again
+        refreshed_again = refresh_etf_if_stale(etf)
+        self.assertFalse(refreshed_again)
+        self.assertEqual(mock_fetch.call_count, 1)
+
+    @patch("mysite.admin.sync_all_tw_etfs")
+    def test_admin_sync_market_endpoint_requires_post_and_triggers_sync(self, mock_sync):
+        from django.contrib.auth import get_user_model
+
+        mock_sync.return_value = {"created": 2, "updated": 5, "skipped": 0, "total": 7}
+        User = get_user_model()
+        su = User.objects.create_superuser("syncadmin", "s@example.com", "pass123456")
+        self.client.force_login(su)
+
+        resp = self.client.post("/admin/mysite/etf/sync-market/", follow=True)
+        self.assertEqual(resp.status_code, 200)
+        mock_sync.assert_called_once()

@@ -1,15 +1,17 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import math
 from zoneinfo import ZoneInfo
 
-import requests
+from django.core.cache import cache
 from django.db import transaction
+from django.db.utils import OperationalError, ProgrammingError
 from django.utils import timezone
+import requests
 
-from mysite.models import ETF, PriceRecord
+from mysite.models import AISettings, ETF, PriceRecord
 
-ALLOWED_RANGES = ("3mo", "1y", "2y", "3y", "5y")
+ALLOWED_RANGES = ("5d", "3mo", "1y", "2y", "3y", "5y")
 DEFAULT_RANGE = "3y"
 YAHOO_CHART_URL = (
     "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range_str}&interval=1d"
@@ -261,3 +263,35 @@ def update_single_etf(
         etf.save(update_fields=update_fields)
 
     return len(records)
+
+
+def refresh_etf_if_stale(etf: ETF, session: requests.Session | None = None) -> bool:
+    """Safely auto-refresh a single ETF's live quote via lightweight 5d fetch when stale."""
+    auto_enabled = True
+    cooldown_minutes = 15
+    try:
+        cfg = AISettings.objects.filter(pk=1).first()
+        if cfg is not None:
+            auto_enabled = bool(cfg.auto_refresh_quotes)
+            cooldown_minutes = max(1, min(1440, int(cfg.quote_refresh_minutes or 15)))
+    except (OperationalError, ProgrammingError):
+        pass
+
+    if not auto_enabled:
+        return False
+
+    now = timezone.now()
+    if etf.price_updated_at is not None and (
+        now - etf.price_updated_at < timedelta(minutes=cooldown_minutes)
+    ):
+        return False
+
+    lock_key = f"quote_cd:{etf.ticker.upper()}"
+    if not cache.add(lock_key, 1, timeout=cooldown_minutes * 60):
+        return False
+
+    try:
+        update_single_etf(etf, session=session, range_str="5d")
+        return True
+    except MarketDataError:
+        return False

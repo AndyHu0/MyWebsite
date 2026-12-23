@@ -139,4 +139,16 @@ python manage.py createsuperuser
    * 試算與 AI 解析：`http://localhost:<LOCAL_PORT>/planner`
    * ETF 總覽與篩選：`http://localhost:<LOCAL_PORT>/etfs`
    * 並排比較：`http://localhost:<LOCAL_PORT>/compare`
-   * 管理後台（含 AI 服務設定）：`http://localhost:<LOCAL_PORT>/admin/`
+   * 管理後台（含 AI 服務設定、一鍵測試 Gemini 連線與即時同步報價）：`http://localhost:<LOCAL_PORT>/admin/`
+
+---
+
+## 7. 即時更新與每日定時自動同步（選配）
+
+* **單檔自動即時更新**：已預設啟用（可於 `/admin/` →「AI 服務設定」調整開關與冷卻分鐘數）；訪客點開單檔 ETF 詳情時，若該檔報價超過 15 分鐘未更新會自動抓取 Yahoo Finance 最新盤中／收盤價。
+* **後台手動一鍵同步**：登入 `/admin/mysite/etf/` 後可點右上角「同步全市場最新報價（TWSE / TPEx）」，或勾選 ETF 使用動作「立即抓取已勾選 ETF 最新報價與 3 年走勢」。
+* **每日收盤後定時排程（`crontab -e`）**：
+
+```cron
+15 14 * * 1-5 cd ~/www/site && source .venv/bin/activate && source ~/bin/course-env && python manage.py sync_tw_etfs && python manage.py update_etf_prices --range 3y --top 30 >> ~/www/site/update_prices.log 2>&1
+```

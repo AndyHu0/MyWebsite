@@ -330,9 +330,36 @@ def _call_gemini_json(
         return None, "目前無法連線至 Google Gemini API（逾時或網路受限），已切換至離線規則參考模式。"
 
     if response.status_code != 200:
+        upstream_msg = ""
+        try:
+            err_body = response.json()
+            if isinstance(err_body, dict) and isinstance(err_body.get("error"), dict):
+                upstream_msg = str(err_body["error"].get("message", "") or "").strip()[:180]
+        except ValueError:
+            upstream_msg = ""
+
+        if response.status_code == 402:
+            return (
+                None,
+                "Google Gemini API 預付額度已用盡（HTTP 402），請至 Google AI Studio 檢查專案帳單或更換免費層級 API Key，目前先切換至離線規則參考模式。",
+            )
+        if response.status_code in (401, 403):
+            return (
+                None,
+                f"Google Gemini API 金鑰無效或權限不足（HTTP {response.status_code}），請至後台「AI 服務設定」重新確認金鑰。",
+            )
+        if response.status_code == 404:
+            return (
+                None,
+                f"找不到指定的 Gemini 模型「{model}」（HTTP 404），請在後台將模型名稱改為 gemini-2.5-flash。",
+            )
         if response.status_code == 429:
-            return None, "Google Gemini API 暫時達到頻率或配額上限，已切換至離線規則參考模式。"
-        return None, f"Google Gemini API 回應異常（HTTP {response.status_code}），已切換至離線規則參考模式。"
+            return None, "Google Gemini API 暫時達到頻率或配額上限（HTTP 429），已切換至離線規則參考模式。"
+        detail = f"（{upstream_msg}）" if upstream_msg else ""
+        return (
+            None,
+            f"Google Gemini API 回應異常（HTTP {response.status_code}）{detail}，已切換至離線規則參考模式。",
+        )
 
     try:
         envelope = response.json()
@@ -1186,3 +1213,36 @@ def answer_followup(
         "notice": err_notice,
         "disclaimer": AI_DISCLAIMER,
     }
+
+
+def test_gemini_connection(
+    session: requests.Session | None = None,
+) -> tuple[bool, str, float]:
+    """Run a tiny live structured ping against Gemini API. Returns (ok, message, elapsed_sec)."""
+    api_key, model, _ = _resolve_runtime_config()
+    if not api_key:
+        return False, "尚未設定 Gemini API Key，請先於表單填入並儲存後再測試。", 0.0
+
+    t0 = time.monotonic()
+    data, err = _call_gemini_json(
+        system_instruction="你是簡短連線測試助手，請僅回傳符合 schema 的 JSON。",
+        user_prompt="請回傳 status='ok' 與 10 字內繁體中文回應 message。",
+        response_schema={
+            "type": "OBJECT",
+            "properties": {
+                "status": {"type": "STRING"},
+                "message": {"type": "STRING"},
+            },
+            "required": ["status", "message"],
+        },
+        session=session,
+    )
+    elapsed = round(time.monotonic() - t0, 2)
+    if data is not None:
+        reply = _as_str(data.get("message"), "OK")[:60]
+        return (
+            True,
+            f"Gemini API 連線成功！模型：{model}，耗時 {elapsed:.2f} 秒（模型回覆：{reply}）。",
+            elapsed,
+        )
+    return False, f"測試失敗（耗時 {elapsed:.2f} 秒）：{err}", elapsed

@@ -15,6 +15,7 @@ from mysite.services.ai_advisor import (
     get_ai_status,
     recommend_etfs,
 )
+from mysite.services.market_data import refresh_etf_if_stale
 from mysite.services.simulator import SimulationError, run_simulation
 from mysite.templatetags.markdown_extras import render_markdown
 
@@ -136,6 +137,9 @@ def api_etf_detail(request, ticker: str):
     etf = ETF.objects.filter(is_visible=True, ticker__iexact=normalized).first()
     if etf is None:
         return _json_response({"error": "找不到指定的 ETF"}, status=404)
+
+    if refresh_etf_if_stale(etf):
+        etf.refresh_from_db()
 
     records = _select_clean_price_records(etf.price_records.all())
     price_history = [

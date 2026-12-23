@@ -561,6 +561,8 @@ class AiAdvisorServiceAndAPITests(TestCase):
                 "gemini_api_key": "AIzaTestKey987654",
                 "gemini_model": "gemini-2.5-flash",
                 "rate_limit_per_10min": "12",
+                "auto_refresh_quotes": "on",
+                "quote_refresh_minutes": "15",
             },
             follow=True,
         )
@@ -585,6 +587,8 @@ class AiAdvisorServiceAndAPITests(TestCase):
                 "gemini_api_key": "",
                 "gemini_model": "gemini-2.5-pro",
                 "rate_limit_per_10min": "15",
+                "auto_refresh_quotes": "on",
+                "quote_refresh_minutes": "15",
             },
             follow=True,
         )
@@ -601,6 +605,8 @@ class AiAdvisorServiceAndAPITests(TestCase):
                 "clear_api_key": "on",
                 "gemini_model": "gemini-2.5-flash",
                 "rate_limit_per_10min": "10",
+                "auto_refresh_quotes": "on",
+                "quote_refresh_minutes": "15",
             },
             follow=True,
         )
@@ -634,3 +640,40 @@ class AiAdvisorServiceAndAPITests(TestCase):
         called_headers = mock_post.call_args.kwargs.get("headers", {})
         self.assertIn("gemini-2.5-pro", called_url)
         self.assertEqual(called_headers.get("x-goog-api-key"), "db-admin-key-9999")
+
+    @override_settings(GEMINI_API_KEY="bad-402-key")
+    @patch("mysite.services.ai_advisor.requests.Session.post")
+    def test_admin_gemini_connection_test_reports_402_billing_and_200_success(
+        self, mock_post
+    ):
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        su = User.objects.create_superuser("connadmin", "c@example.com", "pass123456")
+        self.client.force_login(su)
+
+        # HTTP 402 credit depleted -> clear Chinese diagnostic
+        r402 = MagicMock()
+        r402.status_code = 402
+        r402.json.return_value = {
+            "error": {"code": 402, "message": "Your prepayment credits are depleted."}
+        }
+        mock_post.return_value = r402
+
+        resp_fail = self.client.post(
+            "/admin/mysite/aisettings/test-connection/", follow=True
+        )
+        self.assertEqual(resp_fail.status_code, 200)
+        html_fail = resp_fail.content.decode("utf-8")
+        self.assertIn("402", html_fail)
+        self.assertNotIn("bad-402-key", html_fail)
+
+        # HTTP 200 success -> reports ok
+        mock_post.return_value = _mock_gemini_http_response(
+            {"status": "ok", "message": "連線正常"}
+        )
+        resp_ok = self.client.post(
+            "/admin/mysite/aisettings/test-connection/", follow=True
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertIn("連線成功", resp_ok.content.decode("utf-8"))

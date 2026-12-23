@@ -1,9 +1,16 @@
+import time
+
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.http import HttpResponseRedirect
-from django.urls import reverse
+from django.urls import path, reverse
+from django.views.decorators.http import require_POST
+import requests
 
 from .models import AISettings, ETF, PriceRecord
+from .services.ai_advisor import test_gemini_connection
+from .services.market_data import MarketDataError, update_single_etf
+from .services.tw_market_sync import SyncError, sync_all_tw_etfs
 
 admin.site.site_header = "台股 ETF 指南・管理後台"
 admin.site.site_title = "台股 ETF 管理後台"
@@ -46,8 +53,32 @@ class ETFAdmin(admin.ModelAdmin):
         "macro_outlook",
         "price_source",
     )
-    actions = ("make_visible", "make_hidden")
+    actions = ("make_visible", "make_hidden", "refresh_selected_prices")
     inlines = [PriceRecordInline]
+
+    def get_urls(self):
+        custom = [
+            path(
+                "sync-market/",
+                self.admin_site.admin_view(require_POST(self.sync_market_view)),
+                name="mysite_etf_sync_market",
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def sync_market_view(self, request):
+        try:
+            stats = sync_all_tw_etfs()
+            self.message_user(
+                request,
+                f"全市場台股 ETF 同步完成：新增 {stats['created']} 檔、更新 {stats['updated']} 檔（共 {stats['total']} 筆）。",
+                level=messages.SUCCESS,
+            )
+        except SyncError as exc:
+            self.message_user(
+                request, f"同步失敗：{exc}", level=messages.ERROR
+            )
+        return HttpResponseRedirect(reverse("admin:mysite_etf_changelist"))
 
     @admin.action(description="上架至前台顯示（設為可觀看）")
     def make_visible(self, request, queryset):
@@ -58,6 +89,27 @@ class ETFAdmin(admin.ModelAdmin):
     def make_hidden(self, request, queryset):
         updated = queryset.update(is_visible=False)
         self.message_user(request, f"已將 {updated} 檔 ETF 從前台隱藏。")
+
+    @admin.action(description="立即抓取已勾選 ETF 最新報價與 3 年走勢（每次最多 20 檔）")
+    def refresh_selected_prices(self, request, queryset):
+        targets = list(queryset[:20])
+        ok = 0
+        fail = 0
+        with requests.Session() as sess:
+            for idx, etf in enumerate(targets):
+                try:
+                    update_single_etf(etf, session=sess, range_str="3y")
+                    ok += 1
+                except MarketDataError:
+                    fail += 1
+                if idx < len(targets) - 1:
+                    time.sleep(0.25)
+        level = messages.SUCCESS if fail == 0 else messages.WARNING
+        self.message_user(
+            request,
+            f"即時抓取完成：成功更新 {ok} 檔、失敗 {fail} 檔（每次上限 20 檔）。",
+            level=level,
+        )
 
 
 class AISettingsAdminForm(forms.ModelForm):
@@ -82,7 +134,13 @@ class AISettingsAdminForm(forms.ModelForm):
 
     class Meta:
         model = AISettings
-        fields = ("gemini_api_key", "gemini_model", "rate_limit_per_10min")
+        fields = (
+            "gemini_api_key",
+            "gemini_model",
+            "rate_limit_per_10min",
+            "auto_refresh_quotes",
+            "quote_refresh_minutes",
+        )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -96,6 +154,12 @@ class AISettingsAdminForm(forms.ModelForm):
         val = self.cleaned_data.get("rate_limit_per_10min")
         if val is None or val < 1:
             raise forms.ValidationError("每 10 分鐘限流次數至少須為 1。")
+        return val
+
+    def clean_quote_refresh_minutes(self):
+        val = self.cleaned_data.get("quote_refresh_minutes")
+        if val is None or val < 1 or val > 1440:
+            raise forms.ValidationError("自動更新冷卻時間須介於 1 至 1440 分鐘。")
         return val
 
     def clean_gemini_model(self):
@@ -122,6 +186,7 @@ class AISettingsAdmin(admin.ModelAdmin):
         "key_status",
         "gemini_model",
         "rate_limit_per_10min",
+        "auto_refresh_quotes",
         "updated_at",
     )
     readonly_fields = ("key_status", "updated_at")
@@ -131,8 +196,32 @@ class AISettingsAdmin(admin.ModelAdmin):
         "clear_api_key",
         "gemini_model",
         "rate_limit_per_10min",
+        "auto_refresh_quotes",
+        "quote_refresh_minutes",
         "updated_at",
     )
+
+    def get_urls(self):
+        custom = [
+            path(
+                "test-connection/",
+                self.admin_site.admin_view(require_POST(self.test_connection_view)),
+                name="mysite_aisettings_test_connection",
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def test_connection_view(self, request):
+        ok, msg, _ = test_gemini_connection()
+        self.message_user(
+            request,
+            msg,
+            level=messages.SUCCESS if ok else messages.ERROR,
+        )
+        obj = AISettings.load()
+        return HttpResponseRedirect(
+            reverse("admin:mysite_aisettings_change", args=[obj.pk])
+        )
 
     @admin.display(description="目前金鑰狀態")
     def key_status(self, obj: AISettings) -> str:
