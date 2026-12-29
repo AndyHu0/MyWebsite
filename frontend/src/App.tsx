@@ -80,6 +80,11 @@ export function App() {
 
   return (
     <BrowserRouter>
+      <div className="liquid-ambient" aria-hidden="true">
+        <span className="liquid-orb liquid-orb--1" />
+        <span className="liquid-orb liquid-orb--2" />
+        <span className="liquid-orb liquid-orb--3" />
+      </div>
       <div className="app-shell">
         <header className="site-header">
           <div className="site-header-inner">
