@@ -98,14 +98,14 @@ export function AiResultPanel({
         <div>
           <span
             className={`ai-source-badge ${
-              result.source === "gemini"
+              result.source !== "fallback"
                 ? "ai-source-badge--live"
                 : "ai-source-badge--fallback"
             }`}
           >
             <SparklesIcon size={13} />
-            {result.source === "gemini"
-              ? `Google Gemini 解析`
+            {result.source !== "fallback"
+              ? "AI 解析"
               : "離線規則參考模式"}
           </span>
           <h2 className="ai-result-title">{result.strategy_title}</h2>

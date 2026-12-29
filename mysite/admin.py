@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 import requests
 
 from .models import AISettings, ETF, PriceRecord
-from .services.ai_advisor import test_gemini_connection
+from .services.ai_advisor import test_ai_connection
 from .services.market_data import MarketDataError, update_single_etf
 from .services.tw_market_sync import SyncError, sync_all_tw_etfs
 
@@ -113,13 +113,27 @@ class ETFAdmin(admin.ModelAdmin):
 
 
 class AISettingsAdminForm(forms.ModelForm):
+    api_base_url = forms.CharField(
+        label="AI API 端點網址（Base URL）",
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "留空會自動判別；或填入任意 OpenAI 相容端點（如 https://api.groq.com/openai/v1）",
+                "style": "width: 36em; max-width: 100%;",
+            }
+        ),
+        help_text=(
+            "支援任何 OpenAI 相容 API（Groq、GitHub Models、OpenRouter、OpenAI、DeepSeek、本地 Ollama）或 Google 端點。"
+            "留空時會依金鑰格式自動判別。"
+        ),
+    )
     gemini_api_key = forms.CharField(
-        label="Google Gemini API Key",
+        label="AI API Key",
         required=False,
         widget=forms.PasswordInput(
             render_value=False,
             attrs={
-                "placeholder": "貼上新的 Gemini API Key（留空則保留目前設定）",
+                "placeholder": "貼上新的 AI API Key（留空則保留目前設定；本地 Ollama 免填）",
                 "autocomplete": "new-password",
                 "style": "width: 36em; max-width: 100%;",
             },
@@ -127,7 +141,7 @@ class AISettingsAdminForm(forms.ModelForm):
         help_text="基於安全考量不會顯示明文金鑰。輸入新金鑰即覆蓋；留空直接儲存將保留原本已存的金鑰。",
     )
     clear_api_key = forms.BooleanField(
-        label="清除已儲存的 Gemini API Key",
+        label="清除已儲存的 AI API Key",
         required=False,
         help_text="勾選並儲存後會清空資料庫中儲存的金鑰。",
     )
@@ -135,6 +149,7 @@ class AISettingsAdminForm(forms.ModelForm):
     class Meta:
         model = AISettings
         fields = (
+            "api_base_url",
             "gemini_api_key",
             "gemini_model",
             "rate_limit_per_10min",
@@ -150,6 +165,9 @@ class AISettingsAdminForm(forms.ModelForm):
             else ""
         )
 
+    def clean_api_base_url(self):
+        return (self.cleaned_data.get("api_base_url") or "").strip().rstrip("/")
+
     def clean_rate_limit_per_10min(self):
         val = self.cleaned_data.get("rate_limit_per_10min")
         if val is None or val < 1:
@@ -163,8 +181,7 @@ class AISettingsAdminForm(forms.ModelForm):
         return val
 
     def clean_gemini_model(self):
-        val = (self.cleaned_data.get("gemini_model") or "").strip()
-        return val or "gemini-2.5-flash"
+        return (self.cleaned_data.get("gemini_model") or "").strip()
 
     def save(self, commit=True):
         instance = super().save(commit=False)
@@ -184,7 +201,7 @@ class AISettingsAdmin(admin.ModelAdmin):
     list_display = (
         "__str__",
         "key_status",
-        "gemini_model",
+        "api_base_url",
         "rate_limit_per_10min",
         "auto_refresh_quotes",
         "updated_at",
@@ -192,6 +209,7 @@ class AISettingsAdmin(admin.ModelAdmin):
     readonly_fields = ("key_status", "updated_at")
     fields = (
         "key_status",
+        "api_base_url",
         "gemini_api_key",
         "clear_api_key",
         "gemini_model",
@@ -212,7 +230,7 @@ class AISettingsAdmin(admin.ModelAdmin):
         return custom + super().get_urls()
 
     def test_connection_view(self, request):
-        ok, msg, _ = test_gemini_connection()
+        ok, msg, _ = test_ai_connection()
         self.message_user(
             request,
             msg,

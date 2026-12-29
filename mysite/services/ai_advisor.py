@@ -17,10 +17,9 @@ from mysite.services.simulator import (
     simulate_future,
 )
 
-GEMINI_ENDPOINT_TEMPLATE = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-)
-GEMINI_TIMEOUT = (5, 25)
+GOOGLE_API_DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta"
+OPENAI_API_DEFAULT_BASE = "https://api.openai.com/v1"
+AI_REQUEST_TIMEOUT = (5, 30)
 RATE_LIMIT_WINDOW_SECONDS = 600
 
 AI_DISCLAIMER = (
@@ -103,12 +102,69 @@ class AiRateLimitError(AiAdvisorError):
         super().__init__(message, status_code=429)
 
 
-def _resolve_runtime_config() -> tuple[str, str, int]:
-    """Resolve (api_key, model, rate_limit) with Django Admin AISettings overriding env vars."""
-    env_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+def _is_local_endpoint(base_url: str) -> bool:
+    lower = (base_url or "").strip().lower()
+    return lower.startswith(("http://127.0.0.1", "http://localhost"))
+
+
+def _infer_provider_defaults(base_url: str, api_key: str, model: str) -> tuple[str, str]:
+    """Infer sensible (base_url, model) for any provider when omitted."""
+    resolved_base = (base_url or "").strip().rstrip("/")
+    resolved_model = (model or "").strip()
+
+    if not resolved_base:
+        if api_key.startswith("AIza"):
+            resolved_base = GOOGLE_API_DEFAULT_BASE
+            if not resolved_model:
+                resolved_model = "gemini-helium"
+        elif api_key.startswith("gsk_"):
+            resolved_base = "https://api.groq.com/openai/v1"
+            if not resolved_model:
+                resolved_model = "llama-3.3-70b-versatile"
+        elif api_key.startswith(("ghp_", "github_pat_")):
+            resolved_base = "https://models.github.ai/inference"
+            if not resolved_model:
+                resolved_model = "openai/gpt-4o-mini"
+        elif api_key.startswith("sk-or-"):
+            resolved_base = "https://openrouter.ai/api/v1"
+            if not resolved_model:
+                resolved_model = "openrouter/free"
+        elif api_key:
+            resolved_base = OPENAI_API_DEFAULT_BASE
+            if not resolved_model:
+                resolved_model = "gpt-4o-mini"
+
+    if not resolved_model and resolved_base:
+        lower = resolved_base.lower()
+        if "generativelanguage.googleapis.com" in lower:
+            resolved_model = "gemini-helium"
+        elif "groq.com" in lower:
+            resolved_model = "llama-3.3-70b-versatile"
+        elif "models.github.ai" in lower or "models.inference.ai.azure.com" in lower:
+            resolved_model = "openai/gpt-4o-mini"
+        elif "openrouter.ai" in lower:
+            resolved_model = "openrouter/free"
+        elif "deepseek.com" in lower:
+            resolved_model = "deepseek-chat"
+        elif _is_local_endpoint(resolved_base):
+            resolved_model = "qwen2.5:7b"
+        else:
+            resolved_model = "gpt-4o-mini"
+
+    return resolved_base, resolved_model
+
+
+def _resolve_runtime_config() -> tuple[str, str, str, int]:
+    """Resolve (base_url, api_key, model, rate_limit) with DB AISettings overriding env vars."""
+    env_base = (getattr(settings, "AI_API_BASE_URL", "") or "").strip()
+    env_key = (
+        (getattr(settings, "AI_API_KEY", "") or "").strip()
+        or (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    )
     env_model = (
-        getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
-    ).strip()
+        (getattr(settings, "AI_MODEL", "") or "").strip()
+        or (getattr(settings, "GEMINI_MODEL", "") or "").strip()
+    )
     env_limit = max(1, int(getattr(settings, "AI_RATE_LIMIT_PER_10MIN", 10) or 10))
 
     db_cfg = None
@@ -118,25 +174,31 @@ def _resolve_runtime_config() -> tuple[str, str, int]:
         db_cfg = None
 
     if db_cfg is None:
-        return env_key, env_model, env_limit
+        base_url, model = _infer_provider_defaults(env_base, env_key, env_model)
+        return base_url, env_key, model, env_limit
 
+    db_base = (getattr(db_cfg, "api_base_url", "") or "").strip()
     db_key = (db_cfg.gemini_api_key or "").strip()
+    db_model = (db_cfg.gemini_model or "").strip()
+
+    raw_base = db_base if db_base else env_base
     api_key = db_key if db_key else env_key
-    model = (db_cfg.gemini_model or "").strip() or env_model
+    raw_model = db_model if db_model else env_model
     rate_limit = max(1, int(db_cfg.rate_limit_per_10min or env_limit))
-    return api_key, model, rate_limit
+
+    base_url, model = _infer_provider_defaults(raw_base, api_key, raw_model)
+    return base_url, api_key, model, rate_limit
 
 
 def get_ai_status() -> dict[str, Any]:
-    api_key, model, _ = _resolve_runtime_config()
+    base_url, api_key, _, _ = _resolve_runtime_config()
     return {
-        "configured": bool(api_key),
-        "model": model,
+        "configured": bool(api_key or _is_local_endpoint(base_url)),
     }
 
 
 def check_rate_limit(client_ip: str) -> None:
-    _, _, limit = _resolve_runtime_config()
+    _, _, _, limit = _resolve_runtime_config()
     key = f"ai_rl:{client_ip or 'unknown'}"
     now = time.time()
     timestamps = cache.get(key) or []
@@ -291,75 +353,98 @@ def _as_str(value: Any, default: str = "") -> str:
     return cleaned if cleaned else default
 
 
-def _call_gemini_json(
+def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
+    """Parse a JSON object from raw model text, stripping optional markdown fences."""
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except ValueError:
+        pass
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            pass
+    return None
+
+
+def _format_http_error(response: requests.Response) -> str:
+    upstream_msg = ""
+    try:
+        err_body = response.json()
+        if isinstance(err_body, dict):
+            err_obj = err_body.get("error")
+            if isinstance(err_obj, dict):
+                upstream_msg = str(err_obj.get("message", "") or "").strip()[:180]
+            elif isinstance(err_obj, str):
+                upstream_msg = err_obj.strip()[:180]
+            elif isinstance(err_body.get("message"), str):
+                upstream_msg = err_body["message"].strip()[:180]
+    except ValueError:
+        upstream_msg = ""
+
+    if response.status_code == 402:
+        return "AI 服務預付額度已用盡（HTTP 402），請至後台「AI 服務設定」檢查帳單或更換其他 AI 金鑰，目前先切換至離線規則參考模式。"
+    if response.status_code in (401, 403):
+        return f"AI 服務金鑰無效或權限不足（HTTP {response.status_code}），請至後台「AI 服務設定」重新確認金鑰與端點。"
+    if response.status_code == 404:
+        return "找不到指定的 AI 端點或模型（HTTP 404），請至後台「AI 服務設定」確認端點網址與模型名稱。"
+    if response.status_code == 429:
+        return "AI 服務暫時達到頻率或配額上限（HTTP 429），已切換至離線規則參考模式。"
+    detail = f"（{upstream_msg}）" if upstream_msg else ""
+    return f"AI 服務回應異常（HTTP {response.status_code}）{detail}，已切換至離線規則參考模式。"
+
+
+def _call_google_ai_json(
     *,
+    base_url: str,
+    api_key: str,
+    model: str,
     system_instruction: str,
     user_prompt: str,
     response_schema: dict[str, Any],
-    session: requests.Session | None = None,
+    session: requests.Session,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Call Google Gemini REST API using x-goog-api-key header. Returns (json_obj, error_reason)."""
-    api_key, model, _ = _resolve_runtime_config()
-    if not api_key:
-        return None, "尚未設定 GEMINI_API_KEY（可登入 /admin/「AI 服務設定」填入），已自動切換至離線規則參考模式。"
-
-    url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
+    url = f"{base_url.rstrip('/')}/models/{model}:generateContent"
     body = {
         "systemInstruction": {"parts": [{"text": system_instruction}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
-            "temperature": 0.4,
             "responseMimeType": "application/json",
             "responseSchema": response_schema,
         },
     }
-
-    sess = session or requests.Session()
     try:
-        response = sess.post(
+        response = session.post(
             url,
             headers={
                 "x-goog-api-key": api_key,
                 "Content-Type": "application/json",
             },
             json=body,
-            timeout=GEMINI_TIMEOUT,
+            timeout=AI_REQUEST_TIMEOUT,
             allow_redirects=False,
         )
     except requests.RequestException:
-        return None, "目前無法連線至 Google Gemini API（逾時或網路受限），已切換至離線規則參考模式。"
+        return None, "目前無法連線至 AI 服務（逾時或網路受限），已切換至離線規則參考模式。"
 
     if response.status_code != 200:
-        upstream_msg = ""
-        try:
-            err_body = response.json()
-            if isinstance(err_body, dict) and isinstance(err_body.get("error"), dict):
-                upstream_msg = str(err_body["error"].get("message", "") or "").strip()[:180]
-        except ValueError:
-            upstream_msg = ""
-
-        if response.status_code == 402:
-            return (
-                None,
-                "Google Gemini API 預付額度已用盡（HTTP 402），請至 Google AI Studio 檢查專案帳單或更換免費層級 API Key，目前先切換至離線規則參考模式。",
-            )
-        if response.status_code in (401, 403):
-            return (
-                None,
-                f"Google Gemini API 金鑰無效或權限不足（HTTP {response.status_code}），請至後台「AI 服務設定」重新確認金鑰。",
-            )
-        if response.status_code == 404:
-            return (
-                None,
-                f"找不到指定的 Gemini 模型「{model}」（HTTP 404），請在後台將模型名稱改為 gemini-2.5-flash。",
-            )
-        if response.status_code == 429:
-            return None, "Google Gemini API 暫時達到頻率或配額上限（HTTP 429），已切換至離線規則參考模式。"
-        detail = f"（{upstream_msg}）" if upstream_msg else ""
-        return (
-            None,
-            f"Google Gemini API 回應異常（HTTP {response.status_code}）{detail}，已切換至離線規則參考模式。",
-        )
+        return None, _format_http_error(response)
 
     try:
         envelope = response.json()
@@ -370,12 +455,129 @@ def _call_gemini_json(
             for p in parts
             if isinstance(p, dict) and p.get("thought") is not True
         ).strip()
-        parsed = json.loads(raw_text)
-        if not isinstance(parsed, dict):
-            return None, "Gemini 回應格式不符預期，已切換至離線規則參考模式。"
-        return parsed, None
     except (ValueError, KeyError, IndexError, TypeError):
-        return None, "Gemini 回應解析失敗，已切換至離線規則參考模式。"
+        return None, "AI 回應解析失敗，已切換至離線規則參考模式。"
+
+    parsed = _extract_json_object(raw_text)
+    if parsed is None:
+        return None, "AI 回應格式不符預期，已切換至離線規則參考模式。"
+    return parsed, None
+
+
+def _call_openai_compatible_json(
+    *,
+    base_url: str,
+    api_key: str,
+    model: str,
+    system_instruction: str,
+    user_prompt: str,
+    response_schema: dict[str, Any],
+    session: requests.Session,
+) -> tuple[dict[str, Any] | None, str | None]:
+    cleaned_base = base_url.rstrip("/")
+    url = (
+        cleaned_base
+        if cleaned_base.endswith("/chat/completions")
+        else f"{cleaned_base}/chat/completions"
+    )
+    schema_hint = json.dumps(response_schema, ensure_ascii=False)
+    full_system = (
+        f"{system_instruction}\n\n"
+        "請只回傳一個合法的純 JSON 物件（不要加上 markdown 程式碼區塊或額外文字），"
+        f"並嚴格遵守以下欄位結構：\n{schema_hint}"
+    )
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": full_system},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": 0.4,
+        "response_format": {"type": "json_object"},
+    }
+
+    try:
+        response = session.post(
+            url,
+            headers=headers,
+            json=body,
+            timeout=AI_REQUEST_TIMEOUT,
+            allow_redirects=False,
+        )
+        # Some OpenAI-compatible providers/models reject response_format; retry once without it.
+        if response.status_code == 400 and "response_format" in body:
+            body.pop("response_format", None)
+            response = session.post(
+                url,
+                headers=headers,
+                json=body,
+                timeout=AI_REQUEST_TIMEOUT,
+                allow_redirects=False,
+            )
+    except requests.RequestException:
+        return None, "目前無法連線至 AI 服務（逾時或網路受限），已切換至離線規則參考模式。"
+
+    if response.status_code != 200:
+        return None, _format_http_error(response)
+
+    try:
+        envelope = response.json()
+        choices = envelope.get("choices") or []
+        message = choices[0]["message"]
+        content = message.get("content")
+        if isinstance(content, list):
+            raw_text = "".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict)
+            ).strip()
+        else:
+            raw_text = str(content or "").strip()
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None, "AI 回應解析失敗，已切換至離線規則參考模式。"
+
+    parsed = _extract_json_object(raw_text)
+    if parsed is None:
+        return None, "AI 回應格式不符預期，已切換至離線規則參考模式。"
+    return parsed, None
+
+
+def _call_ai_json(
+    *,
+    system_instruction: str,
+    user_prompt: str,
+    response_schema: dict[str, Any],
+    session: requests.Session | None = None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Call configured AI provider (OpenAI-compatible or Google REST). Returns (json_obj, error_reason)."""
+    base_url, api_key, model, _ = _resolve_runtime_config()
+    if not api_key and not _is_local_endpoint(base_url):
+        return None, "尚未設定 AI API 金鑰（可登入 /admin/「AI 服務設定」填入任何支援的 AI 服務），已自動切換至離線規則參考模式。"
+
+    sess = session or requests.Session()
+    if "generativelanguage.googleapis.com" in base_url.lower():
+        return _call_google_ai_json(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            system_instruction=system_instruction,
+            user_prompt=user_prompt,
+            response_schema=response_schema,
+            session=sess,
+        )
+    return _call_openai_compatible_json(
+        base_url=base_url,
+        api_key=api_key,
+        model=model,
+        system_instruction=system_instruction,
+        user_prompt=user_prompt,
+        response_schema=response_schema,
+        session=sess,
+    )
 
 
 def _clamp_int(value: Any, default: int, low: int, high: int) -> int:
@@ -902,22 +1104,22 @@ def recommend_etfs(
             ensure_ascii=False,
         )
 
-        gemini_data, err_notice = _call_gemini_json(
+        ai_data, err_notice = _call_ai_json(
             system_instruction=system_instruction,
             user_prompt=user_prompt,
             response_schema=_RECOMMEND_RESPONSE_SCHEMA,
             session=session,
         )
 
-        if gemini_data is not None:
+        if ai_data is not None:
             rec_etfs, _ = _validate_and_repair_recommended_etfs(
-                gemini_data.get("recommended_etfs"),
+                ai_data.get("recommended_etfs"),
                 allowed_etfs=selected_etfs,
                 lock_tickers=tickers,
             )
-            source = "gemini"
+            source = "ai"
             notice = None
-            raw_content = gemini_data
+            raw_content = ai_data
             fb_defaults = _build_fallback_simulation_analysis(selected_etfs, sim_result)
         else:
             raw_content = _build_fallback_simulation_analysis(selected_etfs, sim_result)
@@ -943,7 +1145,6 @@ def recommend_etfs(
 
         return {
             "source": source,
-            "model": status["model"],
             "notice": notice,
             "mode": "analyze_simulation",
             "auto_apply_simulation": False,
@@ -1014,7 +1215,7 @@ def recommend_etfs(
         + f"\n\n<untrusted_user_input>{_escape_untrusted(untrusted_blob)}</untrusted_user_input>"
     )
 
-    gemini_data, err_notice = _call_gemini_json(
+    ai_data, err_notice = _call_ai_json(
         system_instruction=system_instruction,
         user_prompt=user_prompt,
         response_schema=_RECOMMEND_RESPONSE_SCHEMA,
@@ -1022,9 +1223,9 @@ def recommend_etfs(
     )
 
     fb_defaults = _build_fallback_qa_recommendation(profile, candidates)
-    if gemini_data is not None:
+    if ai_data is not None:
         rec_etfs, survived = _validate_and_repair_recommended_etfs(
-            gemini_data.get("recommended_etfs"),
+            ai_data.get("recommended_etfs"),
             allowed_etfs=candidates,
             lock_tickers=None,
         )
@@ -1035,9 +1236,9 @@ def recommend_etfs(
             source = "fallback"
             notice = "AI 回傳標的不符合站內收錄範圍，已自動切換為離線規則參考模式。"
         else:
-            source = "gemini"
+            source = "ai"
             notice = None
-            raw_content = gemini_data
+            raw_content = ai_data
     else:
         raw_content = fb_defaults
         rec_etfs = fb_defaults["recommended_etfs"]
@@ -1066,7 +1267,6 @@ def recommend_etfs(
 
     return {
         "source": source,
-        "model": status["model"],
         "notice": notice,
         "mode": "qa",
         "auto_apply_simulation": True,
@@ -1130,7 +1330,7 @@ def _build_fallback_followup(question: str, rec_summary: str) -> dict[str, Any]:
         "key_points": [
             "確認投入資金為閒置資金，避免短期急用被迫在低點賣出。",
             "善用「並排比較」與「真實歷史回測」觀察過去最大回撤幅度。",
-            "設定伺服器 GEMINI_API_KEY 後即可啟用 Google Gemini 深度自由對話。",
+            "於後台「AI 服務設定」填入任何支援的 AI 金鑰後即可啟用深度自由對話。",
         ],
     }
 
@@ -1189,18 +1389,18 @@ def answer_followup(
         f"<untrusted_user_input>{_escape_untrusted(untrusted_followup)}</untrusted_user_input>"
     )
 
-    gemini_data, err_notice = _call_gemini_json(
+    ai_data, err_notice = _call_ai_json(
         system_instruction=system_instruction,
         user_prompt=user_prompt,
         response_schema=_FOLLOWUP_RESPONSE_SCHEMA,
         session=session,
     )
 
-    if gemini_data is not None and _as_str(gemini_data.get("answer")):
+    if ai_data is not None and _as_str(ai_data.get("answer")):
         return {
-            "source": "gemini",
-            "answer": _as_str(gemini_data.get("answer")),
-            "key_points": _as_str_list(gemini_data.get("key_points"), 4),
+            "source": "ai",
+            "answer": _as_str(ai_data.get("answer")),
+            "key_points": _as_str_list(ai_data.get("key_points"), 4),
             "notice": None,
             "disclaimer": AI_DISCLAIMER,
         }
@@ -1215,16 +1415,16 @@ def answer_followup(
     }
 
 
-def test_gemini_connection(
+def test_ai_connection(
     session: requests.Session | None = None,
 ) -> tuple[bool, str, float]:
-    """Run a tiny live structured ping against Gemini API. Returns (ok, message, elapsed_sec)."""
-    api_key, model, _ = _resolve_runtime_config()
-    if not api_key:
-        return False, "尚未設定 Gemini API Key，請先於表單填入並儲存後再測試。", 0.0
+    """Run a tiny live structured ping against the configured AI endpoint. Returns (ok, message, elapsed_sec)."""
+    base_url, api_key, _, _ = _resolve_runtime_config()
+    if not api_key and not _is_local_endpoint(base_url):
+        return False, "尚未設定 AI API 金鑰或本地端點，請先於表單填入並儲存後再測試。", 0.0
 
     t0 = time.monotonic()
-    data, err = _call_gemini_json(
+    data, err = _call_ai_json(
         system_instruction="你是簡短連線測試助手，請僅回傳符合 schema 的 JSON。",
         user_prompt="請回傳 status='ok' 與 10 字內繁體中文回應 message。",
         response_schema={
@@ -1242,7 +1442,11 @@ def test_gemini_connection(
         reply = _as_str(data.get("message"), "OK")[:60]
         return (
             True,
-            f"Gemini API 連線成功！模型：{model}，耗時 {elapsed:.2f} 秒（模型回覆：{reply}）。",
+            f"AI 服務連線成功！耗時 {elapsed:.2f} 秒（回應：{reply}）。",
             elapsed,
         )
     return False, f"測試失敗（耗時 {elapsed:.2f} 秒）：{err}", elapsed
+
+
+# Legacy alias for backwards compatibility
+test_gemini_connection = test_ai_connection

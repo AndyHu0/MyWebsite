@@ -71,7 +71,6 @@ export function PlannerPage() {
   const [allEtfs, setAllEtfs] = useState<EtfItem[]>([]);
   const [pickerQuery, setPickerQuery] = useState("");
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
-  const [aiModel, setAiModel] = useState("gemini-2.5-flash");
 
   const [simTickers, setSimTickers] = useState<string[]>(initialTickersFromUrl);
   const [simWeights, setSimWeights] = useState<Record<string, number> | null>(
@@ -116,7 +115,6 @@ export function PlannerPage() {
     fetchAiStatus(controller.signal)
       .then((st) => {
         setAiConfigured(st.configured);
-        setAiModel(st.model);
       })
       .catch(() => {
         setAiConfigured(false);
@@ -397,7 +395,6 @@ export function PlannerPage() {
               key={wizardKey}
               loading={aiLoading}
               aiConfigured={aiConfigured}
-              aiModel={aiModel}
               onSubmit={handleWizardSubmit}
             />
           )}

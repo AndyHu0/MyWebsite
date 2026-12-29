@@ -370,7 +370,7 @@ export function getQuestionById(
           id: "budget_plan",
           eyebrow: "金額、年限與進場節奏",
           title: "設定你的單筆投入總額、進場方式與預計持有時間",
-          subtitle: "送出後 Gemini AI 會結合這些數字與站內 ETF 數據產生個人化解析並自動繪製對照圖。",
+          subtitle: "送出後 AI 會結合這些數字與站內 ETF 數據產生個人化解析並自動繪製對照圖。",
           kind: "budget",
         };
       }
@@ -387,7 +387,7 @@ export function getQuestionById(
         id: "budget_plan",
         eyebrow: "金額與時間設定",
         title: "設定你的每月定期定額預算與預計投資時間",
-        subtitle: "送出後 Gemini AI 會結合金額與時間產出具體買法與預估成效解讀。",
+        subtitle: "送出後 AI 會結合金額與時間產出具體買法與預估成效解讀。",
         kind: "budget",
       };
     }

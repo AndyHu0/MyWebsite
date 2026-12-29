@@ -149,18 +149,33 @@ class PriceRecord(models.Model):
 
 
 class AISettings(models.Model):
+    api_base_url = models.CharField(
+        "AI API 端點網址（Base URL）",
+        max_length=300,
+        blank=True,
+        default="",
+        help_text=(
+            "支援任何 OpenAI 相容端點（例如 Groq: https://api.groq.com/openai/v1、"
+            "GitHub Models: https://models.github.ai/inference、"
+            "OpenRouter: https://openrouter.ai/api/v1、"
+            "OpenAI: https://api.openai.com/v1、"
+            "本地 Ollama: http://127.0.0.1:11434/v1）或 Google 端點。"
+            "留空時系統會自動依金鑰格式判別。"
+        ),
+    )
     gemini_api_key = models.CharField(
-        "Google Gemini API Key",
+        "AI API Key",
         max_length=255,
         blank=True,
         default="",
-        help_text="輸入新金鑰即覆蓋；留空儲存會保留原本已儲存的金鑰（若要刪除請勾選下方清除選項）。",
+        help_text="輸入任何支援之 AI 服務金鑰即覆蓋；留空儲存會保留原本已儲存的金鑰（本地端點如 Ollama 可留空）。",
     )
     gemini_model = models.CharField(
-        "Gemini 模型名稱",
+        "AI 模型名稱",
         max_length=80,
-        default="gemini-2.5-flash",
-        help_text="預設為 gemini-2.5-flash。",
+        blank=True,
+        default="",
+        help_text="選填：填入對應服務之模型名稱（如 llama-3.3-70b-versatile、gpt-4o-mini、qwen2.5:7b 等）；留空則使用預設值。",
     )
     rate_limit_per_10min = models.PositiveIntegerField(
         "每 10 分鐘每 IP 限流次數",
@@ -196,10 +211,13 @@ class AISettings(models.Model):
     def masked_api_key(self) -> str:
         key = (self.gemini_api_key or "").strip()
         if not key:
+            base = (self.api_base_url or "").strip().lower()
+            if base.startswith(("http://127.0.0.1", "http://localhost")):
+                return "使用本地端點（免金鑰）"
             return "未設定（改用環境變數或離線規則參考模式）"
         if len(key) <= 6:
             return "已設定（****）"
         return f"已設定（{key[:4]}••••{key[-4:]}）"
 
     def __str__(self):
-        return f"AI 服務設定（{self.gemini_model}）"
+        return "AI 服務設定"

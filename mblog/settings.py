@@ -165,9 +165,19 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').is_dir() else []
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Google Gemini API & AI Advisor settings (backend-only)
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+# Universal AI Advisor settings (backend-only; supports any OpenAI-compatible or Google AI endpoint)
+AI_API_BASE_URL = os.environ.get("AI_API_BASE_URL", "").strip()
+AI_API_KEY = (
+    os.environ.get("AI_API_KEY", "").strip()
+    or os.environ.get("GEMINI_API_KEY", "").strip()
+)
+AI_MODEL = (
+    os.environ.get("AI_MODEL", "").strip()
+    or os.environ.get("GEMINI_MODEL", "").strip()
+)
+# Legacy aliases for backwards compatibility with older env/tests
+GEMINI_API_KEY = AI_API_KEY
+GEMINI_MODEL = AI_MODEL
 try:
     AI_RATE_LIMIT_PER_10MIN = max(1, int(os.environ.get("AI_RATE_LIMIT_PER_10MIN", "10")))
 except (ValueError, TypeError):

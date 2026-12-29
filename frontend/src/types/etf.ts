@@ -300,7 +300,7 @@ export interface QaTranscriptEntry {
 
 export interface AiStatusResponse {
   configured: boolean;
-  model: string;
+  model?: string;
 }
 
 export interface AiRecommendQaRequest {
@@ -327,8 +327,8 @@ export interface RecommendedEtfItem {
 }
 
 export interface AiRecommendResponse {
-  source: "gemini" | "fallback";
-  model: string;
+  source: "ai" | "gemini" | "fallback";
+  model?: string;
   notice: string | null;
   mode: "qa" | "analyze_simulation";
   auto_apply_simulation: boolean;
@@ -362,7 +362,7 @@ export interface FollowupTurn {
   role: "user" | "assistant";
   text: string;
   key_points?: string[];
-  source?: "gemini" | "fallback";
+  source?: "ai" | "gemini" | "fallback";
 }
 
 export interface AiFollowupRequest {
@@ -373,7 +373,7 @@ export interface AiFollowupRequest {
 }
 
 export interface AiFollowupResponse {
-  source: "gemini" | "fallback";
+  source: "ai" | "gemini" | "fallback";
   answer: string;
   key_points: string[];
   notice: string | null;

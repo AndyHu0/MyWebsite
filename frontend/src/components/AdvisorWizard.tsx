@@ -20,7 +20,6 @@ import { ArrowLeftIcon, SparklesIcon } from "./Icons";
 interface AdvisorWizardProps {
   loading: boolean;
   aiConfigured: boolean | null;
-  aiModel: string;
   onSubmit: (
     profile: AdvisorProfile,
     transcript: QaTranscriptEntry[]
@@ -30,7 +29,6 @@ interface AdvisorWizardProps {
 export function AdvisorWizard({
   loading,
   aiConfigured,
-  aiModel,
   onSubmit,
 }: AdvisorWizardProps) {
   const [answers, setAnswers] = useState<AdvisorAnswers>({});
@@ -98,7 +96,7 @@ export function AdvisorWizard({
             <span
               className={`engine-dot ${aiConfigured ? "engine-dot--live" : ""}`}
             />
-            {aiConfigured ? `Gemini (${aiModel})` : "離線規則模式"}
+            {aiConfigured ? "AI 解析模式" : "離線規則模式"}
           </span>
         )}
       </div>

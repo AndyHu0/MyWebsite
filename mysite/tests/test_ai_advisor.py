@@ -33,6 +33,27 @@ def _mock_gemini_http_response(structured_obj: dict, status_code: int = 200):
     return resp
 
 
+def _mock_openai_http_response(
+    structured_obj: dict, status_code: int = 200, *, fenced: bool = False
+):
+    resp = MagicMock()
+    resp.status_code = status_code
+    raw = json.dumps(structured_obj, ensure_ascii=False)
+    if fenced:
+        raw = f"```json\n{raw}\n```"
+    resp.json.return_value = {
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": raw,
+                }
+            }
+        ]
+    }
+    return resp
+
+
 class AiAdvisorServiceAndAPITests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -71,7 +92,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
             ],
         }
 
-    @override_settings(GEMINI_API_KEY="secret-test-key-123", GEMINI_MODEL="gemini-2.5-flash")
+    @override_settings(AI_API_KEY="secret-test-key-123", GEMINI_API_KEY="")
     def test_ai_status_never_exposes_api_key(self):
         resp = self.client.get("/api/ai/status/")
         self.assertEqual(resp.status_code, 200)
@@ -79,7 +100,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertNotIn("secret-test-key-123", body_text)
         data = resp.json()
         self.assertTrue(data["configured"])
-        self.assertEqual(data["model"], "gemini-2.5-flash")
+        self.assertNotIn("model", data)
 
     def test_candidate_selector_excludes_leveraged_and_inverse_etfs(self):
         # Review Focus #4: leveraged/inverse/futures ETFs with high volume must never enter beginner pool
@@ -119,13 +140,13 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertIn("0050", candidate_tickers)
         self.assertIn("006208", candidate_tickers)
 
-    @override_settings(GEMINI_API_KEY="secret-key-xyz", GEMINI_MODEL="gemini-2.5-flash")
+    @override_settings(AI_API_KEY="gsk_secret-key-xyz", GEMINI_API_KEY="")
     @patch("mysite.services.ai_advisor.requests.Session.post")
-    def test_recommend_qa_calls_gemini_via_header_and_repairs_hallucinated_ticker(
+    def test_recommend_qa_calls_ai_via_header_and_repairs_hallucinated_ticker(
         self, mock_post
     ):
-        # Review Focus #4: Gemini returns one valid ticker (006208) + one fabricated ticker (00999X)
-        gemini_json = {
+        # Provider returns one valid ticker (006208) + one fabricated ticker (00999X) inside fenced JSON
+        ai_json = {
             "profile_summary": "投資新手，每月 10,000 元定期定額 10 年，追求成長與穩健兼顧。",
             "strategy_title": "低費用市值核心＋高息平衡配置",
             "recommended_etfs": [
@@ -163,7 +184,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
                 "本試算與解析僅供教學參考，不保證未來報酬。",
             ],
         }
-        mock_post.return_value = _mock_gemini_http_response(gemini_json)
+        mock_post.return_value = _mock_openai_http_response(ai_json, fenced=True)
 
         resp = self.client.post(
             "/api/ai/recommend/",
@@ -173,15 +194,16 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
 
-        # Verify API key passed ONLY via x-goog-api-key header, never in URL
+        # Verify API key passed ONLY via Authorization header, never in URL
         called_url = mock_post.call_args.args[0]
         called_headers = mock_post.call_args.kwargs.get("headers", {})
+        self.assertIn("api.groq.com/openai/v1/chat/completions", called_url)
         self.assertNotIn("key=", called_url)
-        self.assertEqual(called_headers.get("x-goog-api-key"), "secret-key-xyz")
-        self.assertNotIn("secret-key-xyz", resp.content.decode("utf-8"))
+        self.assertEqual(called_headers.get("Authorization"), "Bearer gsk_secret-key-xyz")
+        self.assertNotIn("gsk_secret-key-xyz", resp.content.decode("utf-8"))
 
         # Verify hallucinated 00999X repaired and all returned tickers exist in DB
-        self.assertEqual(data["source"], "gemini")
+        self.assertEqual(data["source"], "ai")
         self.assertTrue(data["auto_apply_simulation"])
         returned_tickers = [item["ticker"] for item in data["recommended_etfs"]]
         self.assertIn("006208", returned_tickers)
@@ -274,7 +296,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
             self.assertEqual(resp_429.status_code, 200)
             self.assertEqual(resp_429.json()["source"], "fallback")
 
-    @override_settings(GEMINI_API_KEY="k")
+    @override_settings(AI_API_KEY="sk-test-key", GEMINI_API_KEY="")
     @patch("mysite.services.ai_advisor.requests.Session.post")
     def test_followup_endpoint_success_fallback_and_validation(self, mock_post):
         # Empty question -> 400
@@ -293,8 +315,8 @@ class AiAdvisorServiceAndAPITests(TestCase):
         )
         self.assertEqual(resp_long.status_code, 400)
 
-        # Valid Gemini response
-        mock_post.return_value = _mock_gemini_http_response(
+        # Valid OpenAI-compatible AI response
+        mock_post.return_value = _mock_openai_http_response(
             {
                 "answer": "預算減半時仍可維持原本比例，透過券商零股定期定額即可執行。",
                 "key_points": [
@@ -316,13 +338,13 @@ class AiAdvisorServiceAndAPITests(TestCase):
         )
         self.assertEqual(resp_ok.status_code, 200)
         d_ok = resp_ok.json()
-        self.assertEqual(d_ok["source"], "gemini")
+        self.assertEqual(d_ok["source"], "ai")
         self.assertIn("定期定額", d_ok["answer"])
         self.assertEqual(len(d_ok["key_points"]), 2)
 
         # Fallback when API key unset
         cache.clear()
-        with override_settings(GEMINI_API_KEY=""):
+        with override_settings(AI_API_KEY="", GEMINI_API_KEY=""):
             resp_fb = self.client.post(
                 "/api/ai/followup/",
                 data=json.dumps(
@@ -403,12 +425,12 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertEqual(r3.status_code, 200)
         self.assertEqual(r4.status_code, 429)
 
-    @override_settings(GEMINI_API_KEY="secret-key")
+    @override_settings(AI_API_KEY="AIzaSecretGoogleKey", GEMINI_API_KEY="")
     @patch("mysite.services.ai_advisor.requests.Session.post")
-    def test_gemini_null_fields_thought_parts_and_total_hallucination_handled_safely(
+    def test_google_null_fields_thought_parts_and_total_hallucination_handled_safely(
         self, mock_post
     ):
-        # Important #4 & Gemini 2.5 thinking part: explicit null fields + thought part must not crash
+        # Explicit null fields + thought part on Google endpoint must not crash
         resp_nulls = MagicMock()
         resp_nulls.status_code = 200
         resp_nulls.json.return_value = {
@@ -456,7 +478,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
         )
         self.assertEqual(r_partial.status_code, 200)
         d_partial = r_partial.json()
-        self.assertEqual(d_partial["source"], "gemini")
+        self.assertEqual(d_partial["source"], "ai")
         tickers = [item["ticker"] for item in d_partial["recommended_etfs"]]
         # Complementary repair should NOT duplicate Taiwan 50 index (006208 + 0050)
         self.assertIn("006208", tickers)
@@ -511,11 +533,11 @@ class AiAdvisorServiceAndAPITests(TestCase):
         )
         self.assertFalse(is_leveraged_or_inverse(bond_term))
 
-    @override_settings(GEMINI_API_KEY="secret-key")
+    @override_settings(AI_API_KEY="sk-test-key", GEMINI_API_KEY="")
     @patch("mysite.services.ai_advisor.requests.Session.post")
     def test_untrusted_client_fields_wrapped_and_closing_tags_escaped(self, mock_post):
-        # Important #6: closing tags escaped & transcript/history/summary enclosed in untrusted block
-        mock_post.return_value = _mock_gemini_http_response(
+        # Closing tags escaped & transcript/history/summary enclosed in untrusted block
+        mock_post.return_value = _mock_openai_http_response(
             {"answer": "安全回覆", "key_points": ["重點1"]}
         )
         resp = self.client.post(
@@ -532,7 +554,7 @@ class AiAdvisorServiceAndAPITests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         sent_body = mock_post.call_args.kwargs["json"]
-        prompt_text = sent_body["contents"][0]["parts"][0]["text"]
+        prompt_text = sent_body["messages"][1]["content"]
         # Only a single opening and closing delimiter pair wrapping all untrusted client data
         self.assertEqual(prompt_text.count("<untrusted_user_input>"), 1)
         self.assertEqual(prompt_text.count("</untrusted_user_input>"), 1)
@@ -614,18 +636,19 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertEqual(cfg.gemini_api_key, "")
         self.assertEqual(self.client.get("/api/ai/status/").json()["configured"], False)
 
-    @override_settings(GEMINI_API_KEY="env-old-key", GEMINI_MODEL="gemini-2.5-flash")
+    @override_settings(AI_API_KEY="env-old-key", GEMINI_API_KEY="", AI_MODEL="old-model")
     @patch("mysite.services.ai_advisor.requests.Session.post")
-    def test_db_ai_settings_overrides_env_key_for_gemini_call(self, mock_post):
+    def test_db_ai_settings_overrides_env_key_for_ai_call(self, mock_post):
         from mysite.models import AISettings
 
         AISettings.objects.create(
             pk=1,
-            gemini_api_key="db-admin-key-9999",
-            gemini_model="gemini-2.5-pro",
+            api_base_url="https://openrouter.ai/api/v1",
+            gemini_api_key="sk-or-db-admin-key-9999",
+            gemini_model="meta-llama/llama-3.3-70b-instruct:free",
             rate_limit_per_10min=10,
         )
-        mock_post.return_value = _mock_gemini_http_response(
+        mock_post.return_value = _mock_openai_http_response(
             {"answer": "使用後台金鑰成功", "key_points": ["ok"]}
         )
 
@@ -635,15 +658,17 @@ class AiAdvisorServiceAndAPITests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["source"], "gemini")
+        self.assertEqual(resp.json()["source"], "ai")
         called_url = mock_post.call_args.args[0]
         called_headers = mock_post.call_args.kwargs.get("headers", {})
-        self.assertIn("gemini-2.5-pro", called_url)
-        self.assertEqual(called_headers.get("x-goog-api-key"), "db-admin-key-9999")
+        sent_body = mock_post.call_args.kwargs.get("json", {})
+        self.assertEqual(called_url, "https://openrouter.ai/api/v1/chat/completions")
+        self.assertEqual(sent_body.get("model"), "meta-llama/llama-3.3-70b-instruct:free")
+        self.assertEqual(called_headers.get("Authorization"), "Bearer sk-or-db-admin-key-9999")
 
-    @override_settings(GEMINI_API_KEY="bad-402-key")
+    @override_settings(AI_API_KEY="bad-402-key", GEMINI_API_KEY="")
     @patch("mysite.services.ai_advisor.requests.Session.post")
-    def test_admin_gemini_connection_test_reports_402_billing_and_200_success(
+    def test_admin_ai_connection_test_reports_402_billing_and_200_success(
         self, mock_post
     ):
         from django.contrib.auth import get_user_model
@@ -668,12 +693,52 @@ class AiAdvisorServiceAndAPITests(TestCase):
         self.assertIn("402", html_fail)
         self.assertNotIn("bad-402-key", html_fail)
 
-        # HTTP 200 success -> reports ok
-        mock_post.return_value = _mock_gemini_http_response(
+        # HTTP 200 success -> reports ok without emphasizing model or vendor
+        mock_post.return_value = _mock_openai_http_response(
             {"status": "ok", "message": "連線正常"}
         )
         resp_ok = self.client.post(
             "/admin/mysite/aisettings/test-connection/", follow=True
         )
         self.assertEqual(resp_ok.status_code, 200)
-        self.assertIn("連線成功", resp_ok.content.decode("utf-8"))
+        html_ok = resp_ok.content.decode("utf-8")
+        self.assertIn("連線成功", html_ok)
+        self.assertNotIn("Gemini", html_ok)
+
+    @override_settings(AI_API_KEY="", GEMINI_API_KEY="", AI_API_BASE_URL="")
+    @patch("mysite.services.ai_advisor.requests.Session.post")
+    def test_local_ollama_endpoint_works_without_api_key_and_retries_without_response_format(
+        self, mock_post
+    ):
+        from mysite.models import AISettings
+
+        AISettings.objects.create(
+            pk=1,
+            api_base_url="http://127.0.0.1:11434/v1",
+            gemini_api_key="",
+            gemini_model="qwen2.5:7b",
+            rate_limit_per_10min=10,
+        )
+        # Status should report configured=True even without an API key for local endpoints
+        self.assertTrue(self.client.get("/api/ai/status/").json()["configured"])
+
+        # First call returns 400 rejecting response_format; second succeeds without it
+        r400 = MagicMock()
+        r400.status_code = 400
+        r400.json.return_value = {"error": {"message": "response_format not supported"}}
+        r200 = _mock_openai_http_response(
+            {"answer": "本地模型回覆正常", "key_points": ["免金鑰可用"]}
+        )
+        mock_post.side_effect = [r400, r200]
+
+        resp = self.client.post(
+            "/api/ai/followup/",
+            data=json.dumps({"question": "測試本地端點"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["source"], "ai")
+        self.assertEqual(mock_post.call_count, 2)
+        second_body = mock_post.call_args_list[1].kwargs["json"]
+        self.assertNotIn("response_format", second_body)
+        self.assertNotIn("Authorization", mock_post.call_args_list[1].kwargs["headers"])
