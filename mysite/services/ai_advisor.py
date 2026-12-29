@@ -120,7 +120,7 @@ def _infer_provider_defaults(base_url: str, api_key: str, model: str) -> tuple[s
         elif api_key.startswith("gsk_"):
             resolved_base = "https://api.groq.com/openai/v1"
             if not resolved_model:
-                resolved_model = "llama-3.3-70b-versatile"
+                resolved_model = "openai/gpt-oss-20b"
         elif api_key.startswith(("ghp_", "github_pat_")):
             resolved_base = "https://models.github.ai/inference"
             if not resolved_model:
@@ -139,7 +139,7 @@ def _infer_provider_defaults(base_url: str, api_key: str, model: str) -> tuple[s
         if "generativelanguage.googleapis.com" in lower:
             resolved_model = "gemini-helium"
         elif "groq.com" in lower:
-            resolved_model = "llama-3.3-70b-versatile"
+            resolved_model = "openai/gpt-oss-20b"
         elif "models.github.ai" in lower or "models.inference.ai.azure.com" in lower:
             resolved_model = "openai/gpt-4o-mini"
         elif "openrouter.ai" in lower:

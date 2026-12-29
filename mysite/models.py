@@ -175,7 +175,7 @@ class AISettings(models.Model):
         max_length=80,
         blank=True,
         default="",
-        help_text="選填：填入對應服務之模型名稱（如 llama-3.3-70b-versatile、gpt-4o-mini、qwen2.5:7b 等）；留空則使用預設值。",
+        help_text="選填：填入對應服務之模型名稱（如 openai/gpt-oss-20b、gpt-4o-mini、qwen2.5:7b 等）；留空則使用預設值。",
     )
     rate_limit_per_10min = models.PositiveIntegerField(
         "每 10 分鐘每 IP 限流次數",
