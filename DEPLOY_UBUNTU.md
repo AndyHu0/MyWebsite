@@ -66,6 +66,8 @@ nano ~/.config/course-django/app.env
 ```ini
 COURSE_PROJECT=mblog
 DJANGO_SETTINGS_MODULE=course_settings
+DJANGO_SECRET_KEY=請換成一長串隨機字串
+DJANGO_DEBUG=False
 GEMINI_API_KEY=你的_Google_Gemini_API_Key
 GEMINI_MODEL=gemini-2.5-flash
 AI_RATE_LIMIT_PER_10MIN=10
@@ -150,5 +152,5 @@ python manage.py createsuperuser
 * **每日收盤後定時排程（`crontab -e`）**：
 
 ```cron
-15 14 * * 1-5 cd ~/www/site && source .venv/bin/activate && source ~/bin/course-env && python manage.py sync_tw_etfs && python manage.py update_etf_prices --range 3y --top 30 >> ~/www/site/update_prices.log 2>&1
+15 14 * * 1-5 bash -c 'cd ~/www/site && source .venv/bin/activate && source ~/bin/course-env && python manage.py sync_tw_etfs && python manage.py update_etf_prices --range 3y --top 30' >> $HOME/www/site/update_prices.log 2>&1
 ```

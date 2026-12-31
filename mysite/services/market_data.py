@@ -9,7 +9,7 @@ from django.db.utils import OperationalError, ProgrammingError
 from django.utils import timezone
 import requests
 
-from mysite.models import AISettings, ETF, PriceRecord
+from mysite.models import MIN_HISTORY_ROWS, AISettings, ETF, PriceRecord
 
 ALLOWED_RANGES = ("5d", "3mo", "1y", "2y", "3y", "5y")
 DEFAULT_RANGE = "3y"
@@ -209,6 +209,12 @@ def update_single_etf(
     range_str: str = DEFAULT_RANGE,
 ) -> int:
     """Fetch live prices for one ETF, purge demo rows, upsert live rows, and update metadata."""
+    # A 5-day refresh must not replace years of history with a handful of rows.
+    if (
+        range_str == "5d"
+        and etf.price_records.filter(is_demo=False).count() < MIN_HISTORY_ROWS
+    ):
+        range_str = DEFAULT_RANGE
     if range_str == DEFAULT_RANGE:
         payload = fetch_yahoo_chart(etf.yahoo_symbol, session=session)
     else:

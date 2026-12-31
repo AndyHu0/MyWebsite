@@ -6,9 +6,11 @@
 
 ## 1. 拉取新版程式、設定 Gemini 金鑰、執行遷移與初始化資料
 
-在 `~/mblog/.env` 中補充 Google Gemini API 設定（未設時會自動使用離線規則參考模式，詳見 `.env.example`）：
+正式環境務必關閉除錯模式並設定固定的 `DJANGO_SECRET_KEY`（可用 `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` 產生）。在 `~/mblog/.env` 中補充 Google Gemini API 設定（未設時會自動使用離線規則參考模式，詳見 `.env.example`）：
 
 ```ini
+DJANGO_DEBUG=False
+DJANGO_SECRET_KEY=請換成一長串隨機字串
 GEMINI_API_KEY=你的_Google_Gemini_API_Key
 GEMINI_MODEL=gemini-2.5-flash
 AI_RATE_LIMIT_PER_10MIN=10

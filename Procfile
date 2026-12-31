@@ -1,1 +1,1 @@
-web: python3 -m gunicorn -b :8080 --workers 1 --threads 8 --timeout 0 mblog.wsgi:application
+web: python3 manage.py migrate --noinput && python3 manage.py seed_etfs && python3 manage.py collectstatic --noinput && exec python3 -m gunicorn -b :8080 --workers 1 --threads 8 --timeout 0 mblog.wsgi:application
