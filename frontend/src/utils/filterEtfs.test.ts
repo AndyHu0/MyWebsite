@@ -291,3 +291,28 @@ describe("filterAndSortEtfs", () => {
     ).toEqual(["00881", "006208", "0050", "00878", "00679B"]);
   });
 });
+
+describe("explorer controls", () => {
+  const high = makeEtf({ ticker: "A", expense_ratio: 2, volatility_1y: 42, avg_daily_volume: 90000 });
+  const low = makeEtf({ ticker: "B", category_label: "高股息", avg_daily_volume: 1000 });
+  const funds = [high, low];
+
+  it("keeps high-cost and volatile funds until a cap is applied", () => {
+    expect(filterAndSortEtfs(funds, DEFAULT_ETF_FILTER)).toEqual(funds);
+    expect(filterAndSortEtfs(funds, { ...DEFAULT_ETF_FILTER, maxVolatility: 34 })).toEqual([low]);
+    expect(filterAndSortEtfs(funds, { ...DEFAULT_ETF_FILTER, maxExpenseRatio: 1.45 })).toEqual([low]);
+  });
+
+  it("combines saved funds with category keyword matching", () => {
+    const filter = { ...DEFAULT_ETF_FILTER, query: "高股息", favoritesOnly: true };
+    expect(filterAndSortEtfs(funds, filter, new Set(["A"]))).toEqual([]);
+    expect(filterAndSortEtfs(funds, filter, new Set(["B"]))).toEqual([low]);
+    expect(isDefaultFilter({ ...DEFAULT_ETF_FILTER, favoritesOnly: true })).toBe(false);
+  });
+
+  it("orders by low volatility or high volume without modifying the input", () => {
+    expect(filterAndSortEtfs(funds, { ...DEFAULT_ETF_FILTER, sortBy: "volatility_asc" })).toEqual([low, high]);
+    expect(filterAndSortEtfs(funds, { ...DEFAULT_ETF_FILTER, sortBy: "volume_desc" })).toEqual([high, low]);
+    expect(funds).toEqual([high, low]);
+  });
+});

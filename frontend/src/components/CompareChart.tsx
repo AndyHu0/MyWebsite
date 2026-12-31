@@ -21,12 +21,7 @@ Chart.register(
   Legend
 );
 
-const SERIES_PALETTE = [
-  "#CC785C", // Terracotta
-  "#7FA99B", // Sage green
-  "#D9A85B", // Warm ochre
-  "#9BA8D4", // Muted slate blue
-];
+const SERIES_PALETTE = ["#76b5ff", "#59e6cc", "#ffca70", "#d5b0ff"];
 
 type CompareRange = "3m" | "1y" | "3y";
 
@@ -57,22 +52,21 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
     return Math.round((endMs - startMs) / 86_400_000);
   }, [commonDates]);
 
-  const showRangeSwitcher = spanDays > 110;
+  const showRangeSwitcher = spanDays > COMPARE_RANGES[0].days;
   const activeOption =
     COMPARE_RANGES.find((r) => r.key === range) ?? COMPARE_RANGES[0];
 
   const { visibleDates, rebasedSeries } = useMemo(() => {
     if (commonDates.length < 2) {
-      return { visibleDates: commonDates, rebasedSeries: series };
+      return { visibleDates: [], rebasedSeries: [] };
     }
     let dates = commonDates;
     if (showRangeSwitcher) {
       const latestMs = Date.parse(commonDates[commonDates.length - 1]);
       const cutoffMs = latestMs - activeOption.days * 86_400_000;
       const sliced = commonDates.filter((d) => Date.parse(d) >= cutoffMs);
-      if (sliced.length >= 2) {
-        dates = sliced;
-      }
+      if (sliced.length < 2) return { visibleDates: [], rebasedSeries: [] };
+      dates = sliced;
     }
 
     const firstDate = dates[0];
@@ -206,6 +200,7 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
     };
   }, [rebasedSeries, visibleDates]);
 
+  const demo = series.filter(item => item.is_demo).map(item => item.ticker);
   const startDate = visibleDates[0];
   const endDate = visibleDates[visibleDates.length - 1];
 
@@ -217,11 +212,14 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
       <div className="dark-chart-header">
         <div>
           <h2 className="dark-chart-title">
-            {activeOption.label}含息還原正規化報酬率（%）疊圖
+            含息報酬率比較
           </h2>
+          {demo.length > 0 && (
+            <p className="demo-history">示範走勢 · {demo.join("、")}</p>
+          )}
           <p className="dark-chart-subtitle tabular-nums">
             {visibleDates.length > 0
-              ? `以共同起始日 ${startDate} 為基準 0.00%，比較至 ${endDate}（共 ${visibleDates.length} 個共同交易日，採含息還原收盤價）`
+              ? `${startDate} 至 ${endDate} · ${visibleDates.length} 個共同交易日，以首日含息還原收盤價為基準`
               : "所選 ETF 尚無足夠的共同交易日資料可供疊圖。"}
           </p>
         </div>
@@ -233,6 +231,7 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
                 key={opt.key}
                 type="button"
                 className={`dark-range-pill ${range === opt.key ? "active" : ""}`}
+                aria-pressed={range === opt.key}
                 onClick={() => setRange(opt.key)}
               >
                 {opt.label}
@@ -242,11 +241,9 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
         )}
       </div>
 
-      {visibleDates.length === 0 ? (
-        <p className="dark-chart-subtitle">無法繪製正規化疊圖。</p>
-      ) : (
+      {visibleDates.length > 0 && (
         <div className="chart-canvas-wrap">
-          <canvas ref={canvasRef} />
+          <canvas ref={canvasRef} role="img" aria-label="各檔 ETF 的累計含息報酬率走勢" />
         </div>
       )}
     </section>

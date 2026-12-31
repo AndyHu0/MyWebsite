@@ -48,6 +48,32 @@ class ETFAPITests(TestCase):
         post_resp = self.client.post("/api/etfs/")
         self.assertEqual(post_resp.status_code, 405)
 
+    def test_optional_trends_use_last_twenty_closes_in_order(self):
+        self.assertNotIn("recent_closes", self.client.get("/api/etfs/").json()["etfs"][0])
+        with self.assertNumQueries(3):
+            items = self.client.get("/api/etfs/?include=trend").json()["etfs"]
+        self.assertTrue(all(len(item["recent_closes"]) == 20 for item in items))
+        prices = PriceRecord.objects.filter(etf__ticker=items[0]["ticker"], is_demo=True)
+        expected = [
+            {"date": row.trade_date.isoformat(), "close": float(row.close_price)}
+            for row in prices.order_by("-trade_date")[:20]
+        ]
+        self.assertEqual(items[0]["recent_closes"], expected[::-1])
+
+    def test_live_sparkline_never_falls_back_to_demo(self):
+        etf = ETF.objects.get(ticker="0050")
+        etf.price_source = ETF.PriceSource.LIVE
+        etf.save(update_fields=["price_source"])
+        PriceRecord.objects.create(
+            etf=etf, trade_date=date(2099, 1, 1), close_price=130,
+            adj_close_price=150, is_demo=False,
+        )
+        result = self.client.get("/api/etfs/?include=trend&q=0050").json()["etfs"]
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["recent_closes"], [{"date": "2099-01-01", "close": 130}])
+        comparison = self.client.get("/api/etfs/compare/?tickers=0050,00878").json()
+        self.assertTrue(comparison["normalized_series"][0]["is_demo"])
+
     def test_etf_list_optional_filters(self):
         resp = self.client.get("/api/etfs/?category=bond")
         self.assertEqual(resp.status_code, 200)

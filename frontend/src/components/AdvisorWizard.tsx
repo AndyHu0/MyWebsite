@@ -299,7 +299,7 @@ export function AdvisorWizard({
                 disabled={loading}
               >
                 <SparklesIcon size={16} />
-                {loading ? "正在產生個人化解析…" : "產生 AI 解析與買法建議"}
+                {loading ? "正在產生個人化解析…" : aiConfigured ? "產生 AI 解析與買法建議" : "依站內規則產生配置"}
               </button>
             </div>
           </form>

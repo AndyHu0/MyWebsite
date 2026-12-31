@@ -1,0 +1,258 @@
+.quick-plan {
+  display: grid;
+  grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  gap: 1.3rem clamp(1.25rem, 3vw, 3rem);
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--glass-shadow);
+}
+
+.quick-inputs {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.quick-inputs label,
+.quick-next,
+.popular-heading,
+.popular-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.quick-inputs label,
+.quick-inputs legend {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.quick-inputs strong {
+  color: var(--accent);
+  font-size: 1.12rem;
+}
+
+.quick-inputs input {
+  cursor: pointer;
+  width: 100%;
+  height: 2rem;
+  margin: 0 0 0.75rem;
+  accent-color: var(--accent);
+}
+
+.quick-inputs fieldset,
+.quick-inputs legend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.quick-years {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+  margin-block: 0.5rem 1rem;
+}
+
+.quick-years button {
+  padding-inline: 0;
+  min-height: 42px;
+  justify-content: center;
+}
+
+.quick-plan p,
+.popular-note {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.quick-result {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card-subtle);
+  padding: 1.25rem;
+  border-radius: var(--radius-card);
+}
+
+.quick-totals {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
+.quick-totals strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.quick-totals > div:first-child strong {
+  color: var(--accent);
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+}
+
+.quick-chart {
+  position: relative;
+  height: 190px;
+  margin: 1rem 0 0.4rem;
+}
+
+.quick-legend,
+.quick-legend span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.quick-legend {
+  gap: 1.25rem;
+}
+
+.quick-legend span::before {
+  content: "";
+  width: 1.25rem;
+  border-top: 3px solid var(--accent);
+}
+
+.quick-legend span + span::before {
+  border-top: 2px dashed #52728b;
+}
+
+.quick-next {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 1.1rem;
+}
+
+.quick-next p {
+  flex: 1 1 22rem;
+}
+
+.basics-grid details {
+  grid-column: 1 / -1;
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.6rem;
+}
+
+.basics-grid summary,
+.popular-heading a {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.basics-grid details p {
+  margin-top: 0.5rem;
+}
+
+.popular-heading h2 {
+  margin: 0;
+}
+
+.popular-note {
+  margin: 0.4rem 0 1rem;
+}
+
+.popular-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.popular-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.25rem;
+  color: var(--ink-secondary);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  font-size: 0.9rem;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.popular-card:hover {
+  box-shadow: var(--glass-shadow-hover);
+  border-color: var(--accent);
+}
+
+.popular-name,
+.popular-quote {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink-primary);
+  font-size: 1rem;
+}
+
+.popular-name {
+  margin-bottom: auto;
+}
+
+.popular-name span {
+  color: var(--accent);
+}
+
+.popular-name span:first-child {
+  padding: 0.25rem 0.5rem;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.popular-name span:last-child {
+  margin-left: auto;
+}
+
+.popular-quote strong {
+  font-size: 1.4rem;
+}
+
+.popular-card small {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 900px) {
+  .quick-plan, .popular-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-result {
+    min-width: 0;
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .quick-totals > div:first-child,
+  .quick-next .btn {
+    width: 100%;
+  }
+
+  .quick-totals strong {
+    font-size: 0.92rem;
+  }
+
+  .quick-chart {
+    height: 155px;
+  }
+}

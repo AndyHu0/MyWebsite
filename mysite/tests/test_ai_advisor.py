@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from mysite.models import ETF
+from mysite.models import ETF, PriceRecord
 from mysite.services.ai_advisor import (
     is_leveraged_or_inverse,
     select_candidate_etfs,
@@ -226,6 +226,39 @@ class AiAdvisorServiceAndAPITests(TestCase):
             ["0050", "00679B"],
         )
         self.assertEqual(data["simulation_preview"]["mode"], "historical")
+
+    @override_settings(GEMINI_API_KEY="")
+    def test_analysis_preserves_weights_and_stress_scenario(self):
+        sim = {
+            "tickers": ["0050", "00878"], "weights": {"0050": 65, "00878": 35},
+            "monthly_amount": 5000, "annual_return_pct": -4, "shock_pct": 30,
+            "shock_year": 2, "years": 5, "inflation_pct": 2,
+        }
+        resp = self.client.post("/api/ai/recommend/", content_type="application/json",
+            data=json.dumps({"mode": "analyze_simulation", "simulation": sim}))
+        self.assertEqual(resp.status_code, 200)
+        result = resp.json()
+        self.assertEqual(result["suggested_simulation"]["weights"], sim["weights"])
+        self.assertEqual([item["weight_pct"] for item in result["recommended_etfs"]], [65, 35])
+        preview = result["simulation_preview"]
+        self.assertEqual(preview["params"]["shock_year"], 2)
+        totals = preview["combined_portfolio"]
+        self.assertLess(totals["ending_value_stressed"], 300000)
+        self.assertIn(f"{totals['purchasing_power']:,}", result["expected_outcome"]["summary"])
+
+    @override_settings(GEMINI_API_KEY="")
+    def test_analysis_rejects_partial_history(self):
+        PriceRecord.objects.filter(etf__ticker="0050").delete()
+        resp = self.client.post("/api/ai/recommend/", content_type="application/json",
+            data=json.dumps({
+                "mode": "analyze_simulation",
+                "simulation": {
+                    "mode": "historical", "tickers": ["0050", "00878"],
+                    "weights": {"0050": 60, "00878": 40}, "monthly_amount": 5000,
+                },
+            }))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("歷史資料不足", resp.content.decode())
 
     def test_recommend_fallback_on_missing_key_timeout_and_bad_json(self):
         # 1. Missing API key

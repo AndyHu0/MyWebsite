@@ -40,6 +40,16 @@ def _as_strict_int(value: Any, field_name: str, min_val: int, max_val: int) -> i
     return value
 
 
+def _percentage(value: Any, label: str, low: int, high: int) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not low <= value <= high
+    ):
+        raise SimulationError(f"{label}須介於 {low}% 至 {high}% 之間。")
+    return float(value)
+
+
 def validate_simulation_payload(payload: Any) -> dict[str, Any]:
     """Validate and normalize POST /api/simulate/ payload."""
     if not isinstance(payload, dict):
@@ -120,7 +130,20 @@ def validate_simulation_payload(payload: Any) -> dict[str, Any]:
             if total_w > 0:
                 weights = {tk: parsed_weights[tk] / total_w for tk in tickers}
 
+    projection = {}
+    if mode == "future":
+        rate = payload.get("annual_return_pct")
+        projection = {
+            "annual_return_pct": (
+                None if rate is None else _percentage(rate, "年化總報酬率", -30, 30)
+            ),
+            "inflation_pct": _percentage(payload.get("inflation_pct", 0), "年通膨率", 0, 10),
+            "shock_pct": _percentage(payload.get("shock_pct", 0), "市場跌幅", 0, 80),
+            "shock_year": _as_strict_int(payload.get("shock_year", 1), "下跌年份", 1, years),
+        }
+
     return {
+        **projection,
         "tickers": tickers,
         "weights": weights,
         "mode": mode,
@@ -132,15 +155,17 @@ def validate_simulation_payload(payload: Any) -> dict[str, Any]:
     }
 
 
-def _compute_future_rates(etf: ETF) -> tuple[float, float, float]:
+def _compute_future_rates(etf: ETF, override: float | None = None) -> tuple[float, float, float]:
     """Return (conservative_pct, base_pct, optimistic_pct) annualized total returns."""
     anchor = CATEGORY_GROSS_ANCHOR.get(etf.category, 7.5)
     blended = 0.70 * anchor + 0.30 * float(etf.annual_return_1y)
-    clamped = _clamp(blended, 2.5, 13.5)
-    base_pct = max(1.0, clamped - float(etf.expense_ratio))
+    # An explicit scenario is already net of fund expenses.
+    base_pct = override if override is not None else _clamp(
+        min(blended, 13.5) - float(etf.expense_ratio), -30, 13.5
+    )
     spread = _clamp(float(etf.volatility_1y) * 0.20, 1.2, 3.8)
-    conservative_pct = max(0.0, base_pct - spread)
-    optimistic_pct = min(16.5, base_pct + spread)
+    conservative_pct = base_pct - spread
+    optimistic_pct = base_pct + spread
     return round(conservative_pct, 2), round(base_pct, 2), round(optimistic_pct, 2)
 
 
@@ -153,9 +178,11 @@ def _run_monthly_path(
     monthly_amount: int,
     months: int,
     reinvest_dividends: bool,
+    shock_month: int = 0,
+    shock_pct: float = 0,
 ) -> list[dict[str, float]]:
     """Simulate exact monthly wealth progression for `0..months`."""
-    r = max(0.0, annual_rate_pct) / 100.0
+    r = annual_rate_pct / 100.0
     y = _clamp(dividend_yield_pct, 0.0, 10.0) / 100.0
 
     r_m = (1.0 + r) ** (1.0 / 12.0) - 1.0
@@ -190,13 +217,16 @@ def _run_monthly_path(
             implied_div = after_price * d_m
             portfolio = portfolio * (1.0 + r_m)
             cumulative_dividends += implied_div
-            total_wealth = portfolio
         else:
             # Apply price factor first, then distribute cash dividend so (1+p_m)*(1+d_m) == (1+r_m)
             portfolio = portfolio * (1.0 + p_m)
             cash_div = portfolio * d_m
             cumulative_dividends += cash_div
-            total_wealth = portfolio + cumulative_dividends
+
+        # Apply the one-off loss after this month's return, excluding retained cash.
+        if m == shock_month:
+            portfolio *= 1.0 - shock_pct / 100.0
+        total_wealth = portfolio + (0.0 if reinvest_dividends else cumulative_dividends)
 
         timeline.append(
             {
@@ -244,12 +274,27 @@ def simulate_future(
     years: int,
     reinvest_dividends: bool,
     weights: dict[str, float] | None = None,
+    annual_return_pct: float | None = None,
+    inflation_pct: float = 0,
+    shock_pct: float = 0,
+    shock_year: int = 1,
 ) -> dict[str, Any]:
     """Run future projection simulation across 1-4 ETFs with optional weighted combination."""
     milestone_years = sorted({1, 3, 5, 10, years})
     max_horizon_months = max(milestone_years) * 12
     target_months = years * 12
     sampled_months = _sample_months(target_months)
+    shock_month = shock_year * 12
+    if shock_pct:
+        sampled_months = sorted(set(sampled_months) | {shock_month - 1, shock_month})
+    discount_factor = (1.0 + inflation_pct / 100.0) ** years
+
+    def scenario_totals(nominal: float, stressed: float) -> dict[str, int]:
+        return {
+            "purchasing_power": round(nominal / discount_factor),
+            "ending_value_stressed": round(stressed),
+            "stressed_purchasing_power": round(stressed / discount_factor),
+        }
 
     normalized_weights: dict[str, float] | None = None
     if weights and len(etfs) >= 2:
@@ -262,40 +307,30 @@ def simulate_future(
     summaries: list[dict[str, Any]] = []
     full_paths: dict[str, dict[str, list[dict[str, float]]]] = {}
 
-    for etf in etfs:
-        cons_pct, base_pct, opt_pct = _compute_future_rates(etf)
-        yield_pct = float(etf.dividend_yield)
+    def project(rate: float, yield_pct: float, *, shock: float = 0):
+        return _run_monthly_path(
+            rate, yield_pct,
+            invest_type=invest_type,
+            initial_amount=initial_amount,
+            monthly_amount=monthly_amount,
+            months=max_horizon_months,
+            reinvest_dividends=reinvest_dividends,
+            shock_month=shock_month,
+            shock_pct=shock,
+        )
 
-        path_cons = _run_monthly_path(
-            cons_pct,
-            yield_pct,
-            invest_type=invest_type,
-            initial_amount=initial_amount,
-            monthly_amount=monthly_amount,
-            months=max_horizon_months,
-            reinvest_dividends=reinvest_dividends,
-        )
-        path_base = _run_monthly_path(
-            base_pct,
-            yield_pct,
-            invest_type=invest_type,
-            initial_amount=initial_amount,
-            monthly_amount=monthly_amount,
-            months=max_horizon_months,
-            reinvest_dividends=reinvest_dividends,
-        )
-        path_opt = _run_monthly_path(
-            opt_pct,
-            yield_pct,
-            invest_type=invest_type,
-            initial_amount=initial_amount,
-            monthly_amount=monthly_amount,
-            months=max_horizon_months,
-            reinvest_dividends=reinvest_dividends,
-        )
+    for etf in etfs:
+        cons_pct, base_pct, opt_pct = _compute_future_rates(etf, annual_return_pct)
+
+        yield_pct = float(etf.dividend_yield)
+        path_cons = project(cons_pct, yield_pct)
+        path_base = project(base_pct, yield_pct)
+        path_opt = project(opt_pct, yield_pct)
+        path_stress = project(base_pct, yield_pct, shock=shock_pct) if shock_pct else path_base
         full_paths[etf.ticker] = {
             "conservative": path_cons,
             "base": path_base,
+            "stress": path_stress,
             "optimistic": path_opt,
         }
 
@@ -305,6 +340,7 @@ def simulate_future(
                 "month": m,
                 "invested_principal": round(path_base[m]["invested_principal"]),
                 "base_value": round(path_base[m]["total_wealth"]),
+                "stressed_value": round(path_stress[m]["total_wealth"]),
                 "conservative_value": round(path_cons[m]["total_wealth"]),
                 "optimistic_value": round(path_opt[m]["total_wealth"]),
                 "cumulative_dividends": round(path_base[m]["cumulative_dividends"]),
@@ -343,6 +379,7 @@ def simulate_future(
                 "optimistic_annual_return_pct": opt_pct,
                 "total_invested": total_invested,
                 "ending_value_base": ending_base,
+                **scenario_totals(end_base["total_wealth"], path_stress[target_months]["total_wealth"]),
                 "ending_value_conservative": ending_cons,
                 "ending_value_optimistic": ending_opt,
                 "total_profit_base": total_profit,
@@ -380,38 +417,26 @@ def simulate_future(
 
     combined_portfolio = None
     if normalized_weights is not None:
+        def weighted_value(scenario: str, month: int) -> float:
+            return sum(
+                full_paths[e.ticker][scenario][month]["total_wealth"] * normalized_weights[e.ticker]
+                for e in etfs
+            )
+
         comb_points = []
         for m in sampled_months:
             principal_m = round(full_paths[etfs[0].ticker]["base"][m]["invested_principal"])
-            base_m = round(
-                sum(
-                    full_paths[e.ticker]["base"][m]["total_wealth"]
-                    * normalized_weights[e.ticker]
-                    for e in etfs
-                )
-            )
-            cons_m = round(
-                sum(
-                    full_paths[e.ticker]["conservative"][m]["total_wealth"]
-                    * normalized_weights[e.ticker]
-                    for e in etfs
-                )
-            )
-            opt_m = round(
-                sum(
-                    full_paths[e.ticker]["optimistic"][m]["total_wealth"]
-                    * normalized_weights[e.ticker]
-                    for e in etfs
-                )
-            )
+            base_m = weighted_value("base", m)
+            stressed_m = weighted_value("stress", m)
             comb_points.append(
                 {
                     "label": _month_label(m),
                     "month": m,
                     "invested_principal": principal_m,
-                    "base_value": base_m,
-                    "conservative_value": cons_m,
-                    "optimistic_value": opt_m,
+                    "base_value": round(base_m),
+                    "stressed_value": round(stressed_m),
+                    "conservative_value": round(weighted_value("conservative", m)),
+                    "optimistic_value": round(weighted_value("optimistic", m)),
                 }
             )
         last_pt = comb_points[-1]
@@ -424,6 +449,7 @@ def simulate_future(
             },
             "total_invested": c_inv,
             "ending_value_base": last_pt["base_value"],
+            **scenario_totals(weighted_value("base", target_months), weighted_value("stress", target_months)),
             "ending_value_conservative": last_pt["conservative_value"],
             "ending_value_optimistic": last_pt["optimistic_value"],
             "total_profit_base": c_profit,
@@ -431,9 +457,18 @@ def simulate_future(
             "points": comb_points,
         }
 
+    rate_note = (
+        "按 ETF 類型與近一年表現估算，已扣內扣費用"
+        if annual_return_pct is None
+        else f"各檔採自訂年化總報酬率 {annual_return_pct:g}%（已含費用影響）"
+    )
     return {
         "mode": "future",
         "params": {
+            "annual_return_pct": annual_return_pct,
+            "inflation_pct": inflation_pct,
+            "shock_pct": shock_pct,
+            "shock_year": shock_year,
             "tickers": [e.ticker for e in etfs],
             "invest_type": invest_type,
             "initial_amount": initial_amount,
@@ -452,8 +487,11 @@ def simulate_future(
         "combined_portfolio": combined_portfolio,
         "unavailable_tickers": [],
         "window_note": (
-            f"以各 ETF 分類長期基準與近一年表現平滑推估（並扣除內扣費用率），模擬未來 {years} 年"
-            + ("（含配息再投入）" if reinvest_dividends else "（配息採現金領出不複利）")
+            f"{rate_note}，模擬未來 {years} 年"
+            + ("（配息再投入）" if reinvest_dividends else "（配息領出保留現金）")
+            + f"。年通膨率 {inflation_pct:g}%。"
+            + ("部分標的的行情來源為示範資料。" if any(e.price_source == ETF.PriceSource.DEMO for e in etfs) else "")
+            + (f"壓力情境在第 {shock_year} 年底一次下跌 {shock_pct:g}%。" if shock_pct else "")
         ),
         "disclaimer": SIMULATOR_DISCLAIMER,
     }
@@ -565,7 +603,12 @@ def simulate_historical(
         *(set(price_maps[e.ticker].keys()) for e in available_etfs)
     )
     all_common_dates = sorted(common_date_set)
-    if len(all_common_dates) < MIN_HISTORICAL_DAYS:
+    if all_common_dates:
+        cutoff_date = all_common_dates[-1] - timedelta(days=years * 365)
+        window_dates = [d for d in all_common_dates if d >= cutoff_date]
+    else:
+        window_dates = []
+    if len(window_dates) < MIN_HISTORICAL_DAYS:
         return {
             "mode": "historical",
             "params": {
@@ -586,18 +629,12 @@ def simulate_historical(
             "disclaimer": SIMULATOR_DISCLAIMER,
         }
 
-    latest_date = all_common_dates[-1]
-    cutoff_date = latest_date - timedelta(days=years * 365)
-    window_dates = [d for d in all_common_dates if d >= cutoff_date]
-    if len(window_dates) < MIN_HISTORICAL_DAYS:
-        window_dates = all_common_dates
-
     sample_idx = _decimate_indices(len(window_dates))
     actual_span_days = max(1, (window_dates[-1] - window_dates[0]).days)
     actual_years = actual_span_days / 365.25
 
     normalized_weights: dict[str, float] | None = None
-    if weights and len(available_etfs) >= 2:
+    if weights and not unavailable_tickers and len(available_etfs) >= 2:
         raw = {e.ticker: float(weights.get(e.ticker, 0.0)) for e in available_etfs}
         total_w = sum(v for v in raw.values() if v > 0)
         if total_w > 0 and all(raw[e.ticker] > 0 for e in available_etfs):
@@ -623,17 +660,11 @@ def simulate_historical(
             price = pmap[d]
             month_key = (d.year, d.month)
 
-            if idx == 0:
-                if invest_type in ("lump_sum", "both") and initial_amount > 0:
-                    shares += initial_amount / price
-                    principal += initial_amount
-                    contributions += 1
-                if invest_type == "dca" and monthly_amount > 0:
-                    shares += monthly_amount / price
-                    principal += monthly_amount
-                    contributions += 1
-                last_month_key = month_key
-            elif month_key != last_month_key:
+            if idx == 0 and invest_type in ("lump_sum", "both") and initial_amount > 0:
+                shares += initial_amount / price
+                principal += initial_amount
+                contributions += 1
+            if month_key != last_month_key:
                 if invest_type in ("dca", "both") and monthly_amount > 0:
                     shares += monthly_amount / price
                     principal += monthly_amount
@@ -818,6 +849,10 @@ def run_simulation(payload: Any) -> dict[str, Any]:
         )
     return simulate_future(
         etfs,
+        annual_return_pct=cleaned["annual_return_pct"],
+        inflation_pct=cleaned["inflation_pct"],
+        shock_pct=cleaned["shock_pct"],
+        shock_year=cleaned["shock_year"],
         invest_type=cleaned["invest_type"],
         initial_amount=cleaned["initial_amount"],
         monthly_amount=cleaned["monthly_amount"],

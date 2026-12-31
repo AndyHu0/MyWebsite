@@ -1,13 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { requestAiFollowup } from "../api/etfApi";
-import type { AiRecommendResponse, FollowupTurn } from "../types/etf";
-import {
-  formatSignedPct,
-  formatSignedTwd,
-  formatTwd,
-  getTaiwanTrendClass,
-} from "../utils/format";
+import type { AiRecommendResponse, FollowupTurn, SimulationMode } from "../types/etf";
+import { formatTwd } from "../utils/format";
+import { SavePlan } from "./SavePlan";
+import { Allocation, PlanSummary } from "./Portfolio";
 import { CalculatorIcon, InfoIcon, SparklesIcon } from "./Icons";
 
 const QUICK_FOLLOWUPS = [
@@ -21,7 +18,7 @@ const MAX_FOLLOWUP_TURNS = 3;
 interface AiResultPanelProps {
   result: AiRecommendResponse;
   onRestartWizard: () => void;
-  onViewSimulator: () => void;
+  onViewSimulator: (mode: SimulationMode) => void;
 }
 
 export function AiResultPanel({
@@ -37,7 +34,9 @@ export function AiResultPanel({
   const userTurnsCount = turns.filter((t) => t.role === "user").length;
   const remainingTurns = Math.max(0, MAX_FOLLOWUP_TURNS - userTurnsCount);
 
-  const combined = result.simulation_preview.combined_portfolio;
+  const plan = result.suggested_simulation;
+  const preview = result.simulation_preview;
+  const totals = preview.combined_portfolio ?? preview.summaries[0];
 
   const recommendationSummary = [
     result.strategy_title,
@@ -47,13 +46,14 @@ export function AiResultPanel({
     result.buying_method.approach_summary,
   ].join("；");
 
-  const simulationSummary = combined
-    ? `總投入 ${formatTwd(combined.total_invested)}，期末預估 ${formatTwd(
-        "ending_value_base" in combined
-          ? combined.ending_value_base
-          : combined.ending_value
-      )}`
-    : result.simulation_preview.window_note;
+  const simulationSummary = [
+    preview.window_note,
+    totals && "總投入 " + formatTwd(totals.total_invested),
+    totals && ("ending_value_base" in totals
+      ? "期末預估 " + formatTwd(totals.ending_value_base) + "，折算今日 " + formatTwd(totals.purchasing_power) +
+        (preview.params.shock_pct ? "，壓力情境期末 " + formatTwd(totals.ending_value_stressed) : "")
+      : "回測期末 " + formatTwd(totals.ending_value) + "，最大回撤 " + totals.max_drawdown_pct + "%"),
+  ].filter(Boolean).join("。");
 
   const handleAskFollowup = async (rawQuestion: string) => {
     const q = rawQuestion.trim();
@@ -113,6 +113,7 @@ export function AiResultPanel({
         </div>
 
         <div className="ai-result-actions">
+          <SavePlan data={preview} />
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -123,10 +124,13 @@ export function AiResultPanel({
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={onViewSimulator}
+            onClick={() => onViewSimulator("future")}
           >
             <CalculatorIcon size={14} />
-            查看金額時間圖表 →
+            套用未來試算
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onViewSimulator("historical")}>
+            回測這組配置（{Math.min(3, plan.years)} 年）
           </button>
         </div>
       </div>
@@ -138,26 +142,14 @@ export function AiResultPanel({
         </div>
       )}
 
-      {combined && "ending_value_base" in combined && (
-        <div className="ai-portfolio-preview tabular-nums">
-          <div className="ai-preview-metrics ai-preview-metrics--3">
-            <div className="ai-preview-metric">
-              <span>累積投入本金（{result.suggested_simulation.years} 年）</span>
-              <strong>{formatTwd(combined.total_invested)}</strong>
-            </div>
-            <div className="ai-preview-metric">
-              <span>中性預估總資產</span>
-              <strong>{formatTwd(combined.ending_value_base)}</strong>
-            </div>
-            <div className="ai-preview-metric">
-              <span>預估損益與報酬</span>
-              <strong className={getTaiwanTrendClass(combined.total_profit_base)}>
-                {formatSignedTwd(combined.total_profit_base)} (
-                {formatSignedPct(combined.total_return_pct_base)})
-              </strong>
-            </div>
-          </div>
-        </div>
+      <Allocation tickers={plan.tickers} weights={plan.weights}
+        initial={plan.initial_amount} monthly={plan.monthly_amount} />
+      <PlanSummary data={preview} />
+      <p className="plan-note">{preview.window_note}</p>
+      {plan.tickers.length > 1 && (
+        <Link className="ai-etf-pick-link" to={"/etfs?view=compare&tickers=" + plan.tickers.join(",")}>
+          比較這 {plan.tickers.length} 檔 ETF 的費用與風險 →
+        </Link>
       )}
 
       <div className="ai-etfs-grid">
@@ -174,12 +166,7 @@ export function AiResultPanel({
                 {item.weight_pct}%
               </span>
             </div>
-            <div className="ai-weight-bar" aria-hidden="true">
-              <div
-                className="ai-weight-bar-fill"
-                style={{ width: `${Math.min(100, item.weight_pct)}%` }}
-              />
-            </div>
+            <strong className="plan-role">{item.role}</strong>
             <p className="ai-etf-pick-reason">{item.reason}</p>
           </article>
         ))}
@@ -198,7 +185,8 @@ export function AiResultPanel({
 
         <div className="ai-detail-box">
           <h3>成效解讀與風險提醒</h3>
-          <p className="ai-detail-lead">{result.expected_outcome.summary}</p>
+          {result.expected_outcome.summary !== preview.window_note &&
+            <p className="ai-detail-lead">{result.expected_outcome.summary}</p>}
           <ul className="ai-bullet-list">
             {result.risk_reminders.map((r, i) => (
               <li key={i}>{r}</li>
@@ -207,6 +195,7 @@ export function AiResultPanel({
         </div>
       </div>
 
+      <small className="plan-note">{result.disclaimer}</small>
       <div className="ai-followup-section">
         <div className="ai-followup-head">
           <h3>繼續追問</h3>
@@ -219,6 +208,7 @@ export function AiResultPanel({
           <div className="ai-followup-thread">
             {turns.map((turn, idx) => (
               <div key={idx} className={`ai-turn ai-turn--${turn.role}`}>
+                {turn.source && <small>{turn.source === "gemini" ? "Gemini" : "離線規則"}</small>}
                 <p>{turn.text}</p>
                 {turn.key_points && turn.key_points.length > 0 && (
                   <ul className="ai-bullet-list">

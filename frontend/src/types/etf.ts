@@ -54,6 +54,7 @@ export interface EtfItem {
   price_updated_at: string | null;
   price_source: "demo" | "live";
   price_source_label: string;
+  recent_closes?: Pick<PricePoint, "date" | "close">[];
   summary: string;
   analyst_note: string;
   evaluation: Record<DimensionKey, DimensionEvaluation>;
@@ -94,6 +95,7 @@ export interface NormalizedSeriesPoint {
 }
 
 export interface NormalizedSeries {
+  is_demo: boolean;
   ticker: string;
   name: string;
   points: NormalizedSeriesPoint[];
@@ -118,7 +120,20 @@ export const DIMENSION_ORDER: DimensionKey[] = [
 export type SimulationMode = "future" | "historical";
 export type InvestType = "lump_sum" | "dca" | "both";
 
-export interface SimulationRequest {
+export interface ProjectionSettings {
+  annual_return_pct: number | null;
+  inflation_pct: number;
+  shock_pct: number;
+  shock_year: number;
+}
+
+interface ProjectionTotals {
+  purchasing_power: number;
+  ending_value_stressed: number;
+  stressed_purchasing_power: number;
+}
+
+export interface SimulationRequest extends Partial<ProjectionSettings> {
   tickers: string[];
   weights?: Record<string, number> | null;
   mode: SimulationMode;
@@ -134,6 +149,7 @@ export interface FutureSeriesPoint {
   month: number;
   invested_principal: number;
   base_value: number;
+  stressed_value: number;
   conservative_value: number;
   optimistic_value: number;
   cumulative_dividends: number;
@@ -160,7 +176,7 @@ export interface SimulationHistoricalSeries {
   points: HistoricalSeriesPoint[];
 }
 
-export interface FutureEtfSummary {
+export interface FutureEtfSummary extends ProjectionTotals {
   ticker: string;
   name: string;
   category_label: string;
@@ -209,7 +225,7 @@ export interface HorizonMilestoneRow {
   etfs: HorizonMilestoneEtf[];
 }
 
-export interface CombinedPortfolioFuture {
+export interface CombinedPortfolioFuture extends ProjectionTotals {
   weights: Record<string, number>;
   total_invested: number;
   ending_value_base: number;
@@ -222,6 +238,7 @@ export interface CombinedPortfolioFuture {
     month: number;
     invested_principal: number;
     base_value: number;
+    stressed_value: number;
     conservative_value: number;
     optimistic_value: number;
   }>;
@@ -250,7 +267,7 @@ export interface UnavailableTickerInfo {
 
 export interface FutureSimulationResponse {
   mode: "future";
-  params: SimulationRequest;
+  params: SimulationRequest & ProjectionSettings;
   series: SimulationFutureSeries[];
   summaries: FutureEtfSummary[];
   horizon_table: HorizonMilestoneRow[];

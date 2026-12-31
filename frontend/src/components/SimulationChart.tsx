@@ -11,6 +11,7 @@ import {
   Tooltip,
   type ChartDataset,
 } from "chart.js";
+import { ETF_COLORS } from "../utils/portfolio";
 import type { SimulationResponse } from "../types/etf";
 import { formatCompactTwd, formatTwd } from "../utils/format";
 
@@ -24,13 +25,6 @@ Chart.register(
   Legend,
   Filler
 );
-
-const ETF_PALETTE = [
-  "#CC785C", // Terracotta
-  "#7FA99B", // Sage green
-  "#D9A85B", // Warm ochre
-  "#9BA8D4", // Muted slate blue
-];
 
 interface SimulationChartProps {
   data: SimulationResponse;
@@ -60,7 +54,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
       if (showCombined && data.combined_portfolio) {
         const combPts = data.combined_portfolio.points;
         datasets.push({
-          label: "AI 建議加權組合（中性）",
+          label: "整體配置（基準）",
           data: combPts.map((p) => p.base_value),
           borderColor: "#FAF9F5",
           backgroundColor: "#FAF9F5",
@@ -71,8 +65,23 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         });
       }
 
+      if (data.params.shock_pct && (showCombined || !data.combined_portfolio)) {
+        const points = (data.combined_portfolio ?? data.series[0]).points;
+        datasets.push({
+          label: "壓力情境（跌 " + data.params.shock_pct + "%）",
+          data: points.map(p => p.stressed_value),
+          borderColor: "#ffc266",
+          backgroundColor: "#ffc266",
+          borderDash: [6, 4],
+          borderWidth: 2.6,
+          tension: 0,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+        });
+      }
+
       data.series.forEach((s, idx) => {
-        const color = ETF_PALETTE[idx % ETF_PALETTE.length];
+        const color = ETF_COLORS[idx % ETF_COLORS.length];
         datasets.push({
           label: `${s.ticker} ${s.name}`,
           data: s.points.map((p) => p.base_value),
@@ -114,7 +123,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
     } else {
       if (showCombined && data.combined_portfolio) {
         datasets.push({
-          label: "AI 建議加權組合（歷史）",
+          label: "整體配置（回測）",
           data: data.combined_portfolio.points.map((p) => p.market_value),
           borderColor: "#FAF9F5",
           backgroundColor: "#FAF9F5",
@@ -125,7 +134,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         });
       }
       data.series.forEach((s, idx) => {
-        const color = ETF_PALETTE[idx % ETF_PALETTE.length];
+        const color = ETF_COLORS[idx % ETF_COLORS.length];
         datasets.push({
           label: `${s.ticker} ${s.name}`,
           data: s.points.map((p) => p.market_value),
@@ -237,7 +246,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
           <h3 className="dark-chart-title">
             {data.mode === "future"
               ? `未來 ${data.params.years} 年投入金額與資產成長曲線`
-              : `近 ${data.params.years} 年真實歷史投入回測曲線`}
+              : `近 ${data.params.years} 年歷史投入回測曲線`}
           </h3>
           <p className="dark-chart-subtitle tabular-nums">{data.window_note}</p>
         </div>

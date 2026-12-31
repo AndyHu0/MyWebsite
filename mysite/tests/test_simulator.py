@@ -58,8 +58,8 @@ class SimulatorServiceAndAPITests(TestCase):
         milestone_years = [row["years"] for row in res_both["horizon_table"]]
         self.assertEqual(milestone_years, [1, 3, 5, 10, 20])
 
-    def test_future_reinvest_monotonicity_for_high_yield_and_bond_etfs(self):
-        # Review Focus #3: high dividend_yield > total_return must never let non-reinvest beat reinvest
+    def test_positive_return_reinvestment_for_high_yield_and_bond_etfs(self):
+        # Keep both the base and conservative rates positive, independently of market data.
         for ticker in ("00679B", "0056", "00919", "00713"):
             etf = ETF.objects.get(ticker=ticker)
             res_reinv = simulate_future(
@@ -68,6 +68,7 @@ class SimulatorServiceAndAPITests(TestCase):
                 initial_amount=0,
                 monthly_amount=10_000,
                 years=10,
+                annual_return_pct=4,
                 reinvest_dividends=True,
             )["summaries"][0]
             res_cash = simulate_future(
@@ -76,6 +77,7 @@ class SimulatorServiceAndAPITests(TestCase):
                 initial_amount=0,
                 monthly_amount=10_000,
                 years=10,
+                annual_return_pct=4,
                 reinvest_dividends=False,
             )["summaries"][0]
 
@@ -88,6 +90,13 @@ class SimulatorServiceAndAPITests(TestCase):
                     res_cash["ending_value_conservative"],
                 )
                 self.assertGreater(res_cash["cumulative_dividends"], 0)
+
+    def test_cash_dividends_avoid_subsequent_negative_returns(self):
+        payload = {"tickers": ["00679B"], "monthly_amount": 10000, "annual_return_pct": -5}
+        reinvest = run_simulation(payload)["summaries"][0]
+        cash = run_simulation({**payload, "reinvest_dividends": False})["summaries"][0]
+        self.assertLess(reinvest["ending_value_base"], cash["ending_value_base"])
+        self.assertLess(cash["ending_value_base"], cash["total_invested"])
 
     def test_future_lower_expense_ratio_outperforms_higher_expense_peer(self):
         e_0050 = ETF.objects.get(ticker="0050")
@@ -389,3 +398,48 @@ class SimulatorServiceAndAPITests(TestCase):
         data = ok_resp.json()
         self.assertEqual(data["mode"], "future")
         self.assertEqual(len(data["summaries"]), 2)
+
+    def test_negative_net_return_inflation_and_shock_are_independent(self):
+        data = run_simulation({
+            "tickers": ["0050", "00878"], "weights": {"0050": 70, "00878": 30},
+            "years": 2, "invest_type": "lump_sum", "initial_amount": 100000,
+            "annual_return_pct": -10, "inflation_pct": 5, "shock_pct": 30, "shock_year": 2,
+        })
+        for result in [*data["summaries"], data["combined_portfolio"]]:
+            self.assertEqual(result["ending_value_base"], 81000)
+            self.assertEqual(result["ending_value_stressed"], 56700)
+            self.assertEqual(result["purchasing_power"], round(81000 / 1.05 ** 2))
+            self.assertEqual(result["stressed_purchasing_power"], round(56700 / 1.05 ** 2))
+        points = data["combined_portfolio"]["points"]
+        self.assertEqual(points[23]["stressed_value"], points[23]["base_value"])
+        self.assertEqual(points[24]["stressed_value"], 56700)
+
+    def test_shock_excludes_new_deposits_and_cash_already_paid_out(self):
+        payload = {
+            "tickers": ["0050"], "monthly_amount": 1000, "years": 2,
+            "annual_return_pct": 0, "shock_pct": 50, "shock_year": 1,
+        }
+        result = run_simulation(payload)["summaries"][0]
+        self.assertEqual(result["ending_value_base"], 24000)
+        self.assertEqual(result["ending_value_stressed"], 18000)
+        cash = run_simulation({**payload, "years": 1, "reinvest_dividends": False})["summaries"][0]
+        self.assertAlmostEqual(cash["ending_value_stressed"], 6000 + cash["cumulative_dividends"] / 2, delta=1)
+
+    def test_invalid_projection_settings_rejected(self):
+        for key, value in [
+            ("annual_return_pct", -31), ("annual_return_pct", True),
+            ("annual_return_pct", float("nan")), ("inflation_pct", 11),
+            ("shock_pct", -5), ("shock_pct", 81), ("shock_year", 4),
+        ]:
+            with self.subTest(key=key, value=value), self.assertRaises(SimulationError):
+                run_simulation({"tickers": ["0050"], "monthly_amount": 1000, "years": 3, key: value})
+
+    def test_missing_history_does_not_change_allocations(self):
+        PriceRecord.objects.filter(etf__ticker="0050").delete()
+        result = run_simulation({
+            "tickers": ["0050", "00878", "0056"], "mode": "historical",
+            "weights": {"0050": 50, "00878": 25, "0056": 25},
+            "monthly_amount": 1000, "years": 1,
+        })
+        self.assertIsNone(result["combined_portfolio"])
+        self.assertEqual(len(result["summaries"]), 2)
