@@ -1,14 +1,14 @@
 import json
 
 from django.conf import settings
-from django.db.models import Max, Q
+from django.db.models import Max, Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.views.static import serve
 
 from mysite.evaluation import EVALUATION_CRITERIA, evaluate_etf
-from mysite.models import ETF
+from mysite.models import ETF, PriceRecord
 from mysite.services.ai_advisor import (
     AiAdvisorError,
     answer_followup,
@@ -67,7 +67,7 @@ def _dec_to_float(value) -> float | None:
 
 
 def _serialize_etf(etf: ETF) -> dict:
-    return {
+    data = {
         "ticker": etf.ticker,
         "name": etf.name,
         "category": etf.category,
@@ -102,6 +102,12 @@ def _serialize_etf(etf: ETF) -> dict:
         "analyst_note": etf.analyst_note,
         "evaluation": evaluate_etf(etf),
     }
+    if hasattr(etf, "recent_prices"):
+        data["recent_closes"] = [
+            {"date": row.trade_date.isoformat(), "close": float(row.close_price)}
+            for row in reversed(etf.recent_prices)
+        ]
+    return data
 
 
 @require_GET
@@ -119,6 +125,22 @@ def api_etf_list(request):
             | Q(name__icontains=query)
             | Q(tracking_index__icontains=query)
             | Q(issuer__icontains=query)
+        )
+
+    # A sliced prefetch limits the result to 20 rows per fund in one query.
+    # Only chart records that match the source of the displayed quote.
+    if request.GET.get("include") == "trend":
+        prices = (
+            PriceRecord.objects.filter(
+                Q(is_demo=True, etf__price_source=ETF.PriceSource.DEMO)
+                | Q(is_demo=False, etf__price_source=ETF.PriceSource.LIVE),
+                close_price__gt=0,
+            )
+            .only("etf_id", "trade_date", "close_price")
+            .order_by("-trade_date")[:20]
+        )
+        queryset = queryset.prefetch_related(
+            Prefetch("price_records", queryset=prices, to_attr="recent_prices")
         )
 
     last_updated = queryset.aggregate(last=Max("price_updated_at"))["last"]
@@ -226,10 +248,14 @@ def api_etf_compare(request):
         ),
     }
 
+    demo_tickers = set()
     price_maps: dict[str, dict] = {}
     for etf in etfs:
         mapping = {}
-        for record in _select_clean_price_records(etf.price_records.all()):
+        records = _select_clean_price_records(etf.price_records.all())
+        if records and records[0].is_demo:
+            demo_tickers.add(etf.ticker)
+        for record in records:
             effective = (
                 record.adj_close_price
                 if record.adj_close_price and record.adj_close_price > 0
@@ -258,6 +284,7 @@ def api_etf_compare(request):
             {
                 "ticker": etf.ticker,
                 "name": etf.name,
+                "is_demo": etf.ticker in demo_tickers,
                 "points": points,
             }
         )

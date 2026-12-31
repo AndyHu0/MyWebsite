@@ -301,7 +301,7 @@ def _call_gemini_json(
     """Call Google Gemini REST API using x-goog-api-key header. Returns (json_obj, error_reason)."""
     api_key, model, _ = _resolve_runtime_config()
     if not api_key:
-        return None, "尚未設定 GEMINI_API_KEY（可登入 /admin/「AI 服務設定」填入），已自動切換至離線規則參考模式。"
+        return None, "目前未啟用 Gemini，本次解析依站內資料與固定規則產生。"
 
     url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
     body = {
@@ -681,8 +681,28 @@ def _build_fallback_simulation_analysis(
     rec_etfs = _normalize_weights(rec_etfs)
 
     params = sim_result["params"]
-    mode_label = "未來模擬試算" if sim_result["mode"] == "future" else "真實歷史回測"
+    mode_label = "未來模擬試算" if sim_result["mode"] == "future" else "歷史回測"
     tickers_str = "、".join(e.ticker for e in etfs)
+    totals = sim_result["combined_portfolio"]
+    if len(etfs) == 1:
+        totals = sim_result["summaries"][0]
+    outcome = sim_result["window_note"]
+    if totals and sim_result["mode"] == "future":
+        difference = totals["total_profit_base"]
+        outcome = (
+            f"依基準假設，期末比投入本金{'少' if difference < 0 else '多'} NT${abs(difference):,}。"
+            if difference else "依基準假設，期末資產與投入本金相同。"
+        )
+        if params["shock_pct"]:
+            gap = totals["ending_value_base"] - totals["ending_value_stressed"]
+            outcome += f"若第 {params['shock_year']} 年底下跌 {params['shock_pct']:g}%，期末比基準少 NT${gap:,}。"
+        if params["inflation_pct"]:
+            outcome += f"考慮通膨後，基準期末資產約相當於今天的 NT${totals['purchasing_power']:,}。"
+    elif totals:
+        outcome = (
+            f"區間累積報酬為 {totals['total_return_pct']:g}%，最大回撤為 {totals['max_drawdown_pct']:g}%。"
+            "最大回撤衡量從高點到後續低點的最大跌幅，未計新增投入。"
+        )
 
     return {
         "profile_summary": f"目前針對自選標的（{tickers_str}）執行 {params['years']} 年{mode_label}分析。",
@@ -698,7 +718,7 @@ def _build_fallback_simulation_analysis(
             "pacing_tip": "若組合中同時有多檔同質性高的高股息或市值 ETF，可精簡為 1–2 檔核心以降低重複持股。",
         },
         "expected_outcome": {
-            "summary": sim_result.get("window_note", "請參考下方精算之本金、期末資產與報酬區間對照。"),
+            "summary": outcome,
             "milestones": [
                 "對照未來模式時，請同時觀察「保守」與「樂觀」區間，避免只以單一樂觀數字規劃財務。",
                 "切換歷史回測模式時，可特別關注「最大回撤 %」評估自己在股市修正時能否抱得住。",
@@ -870,6 +890,8 @@ def recommend_etfs(
         except SimulationError as exc:
             raise AiAdvisorError(str(exc), status_code=exc.status_code) from exc
 
+        if sim_result["unavailable_tickers"] or not sim_result["summaries"]:
+            raise AiAdvisorError("歷史資料不足，請調整標的或改用未來試算。", status_code=400)
         params = sim_result["params"]
         tickers = params["tickers"]
         etf_map = {
@@ -880,12 +902,14 @@ def recommend_etfs(
 
         user_prompt = json.dumps(
             {
-                "task": "請針對使用者目前在試算器挑選的台股 ETF 組合與後端精算結果，解析其配置互補性、建議購買節奏、成效解讀與風險提醒；recommended_etfs 必須嚴格鎖定下列 tickers。",
+                "task": "請針對使用者目前在試算器挑選的台股 ETF 組合與後端精算結果，解析其配置互補性、建議購買節奏、成效解讀與風險提醒；沿用 params 內的標的與配置比例，勿調整權重。區分基準、壓力情境、折算購買力與示範歷史，不得將假設描述為實際績效。",
                 "simulation_mode": sim_result["mode"],
                 "params": params,
                 "window_note": sim_result["window_note"],
                 "summaries": sim_result["summaries"],
-                "combined_portfolio": sim_result.get("combined_portfolio"),
+                "combined_portfolio": {
+                    k: v for k, v in (sim_result["combined_portfolio"] or {}).items() if k != "points"
+                },
                 "etf_metadata": [
                     {
                         "ticker": e.ticker,
@@ -930,6 +954,11 @@ def recommend_etfs(
         eo = _as_dict(raw_content.get("expected_outcome"))
         fb_bm = fb_defaults["buying_method"]
         fb_eo = fb_defaults["expected_outcome"]
+
+        # An analysis describes the submitted allocation, even in fallback mode.
+        if params["weights"]:
+            for item in rec_etfs:
+                item["weight_pct"] = params["weights"][item["ticker"]]
 
         suggested_sim = {
             "tickers": tickers,
@@ -1105,7 +1134,7 @@ def _build_fallback_followup(question: str, rec_summary: str) -> dict[str, Any]:
             "key_points": [
                 "多數台股券商定期定額門檻為 NT$1,000，資金有限也能穩定執行。",
                 "若預算低於 NT$3,000，可先集中 1 檔核心 ETF 減少管理複雜度。",
-                "你可以直接在下方試算區調低金額，立即對照 5 年與 10 年的複利差異。",
+                "你可以直接在「投資試算與回測」調低金額，立即對照 5 年與 10 年的複利差異。",
             ],
         }
     if "除息" in q or "配息" in q or "填息" in q:
@@ -1114,7 +1143,7 @@ def _build_fallback_followup(question: str, rec_summary: str) -> dict[str, Any]:
             "key_points": [
                 "除息並非額外多送利息，左手配息會反映在淨值微幅下調。",
                 "若是定期定額長期持有，不需過度猜測除息前後的短線高低點。",
-                "可以在下方試算區切換「配息再投入」開關，直接比較長期複利差異。",
+                "可以在「投資試算與回測」切換「配息再投入」開關，直接比較長期複利差異。",
             ],
         }
     if "比例" in q or "權重" in q or "分配" in q:
@@ -1129,8 +1158,8 @@ def _build_fallback_followup(question: str, rec_summary: str) -> dict[str, Any]:
         "answer": f"關於你的提問（參考目前組合：{rec_summary or '台股 ETF 模擬規劃'}），建議回到「投入時間長度、內扣費用率、波動承受度」三個核心原則檢視，並利用下方未來模擬與歷史回測工具交叉驗證不同情境。",
         "key_points": [
             "確認投入資金為閒置資金，避免短期急用被迫在低點賣出。",
-            "善用「並排比較」與「真實歷史回測」觀察過去最大回撤幅度。",
-            "設定伺服器 GEMINI_API_KEY 後即可啟用 Google Gemini 深度自由對話。",
+            "善用「並排比較」與「歷史回測」觀察過去最大回撤幅度。",
+            "回測若含示範資料，僅適合練習操作。",
         ],
     }
 
