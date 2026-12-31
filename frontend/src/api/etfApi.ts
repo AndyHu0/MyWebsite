@@ -63,8 +63,8 @@ async function postJson<T>(
   return parseResponse<T>(response);
 }
 
-export function fetchEtfs(signal?: AbortSignal): Promise<EtfListResponse> {
-  return fetchJson<EtfListResponse>("/api/etfs/", signal);
+export function fetchEtfs(signal?: AbortSignal, includeTrend = false): Promise<EtfListResponse> {
+  return fetchJson<EtfListResponse>(includeTrend ? "/api/etfs/?include=trend" : "/api/etfs/", signal);
 }
 
 export function fetchEtfDetail(

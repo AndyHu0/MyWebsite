@@ -1,60 +1,31 @@
 :root {
-  /* Core "Liquid Glass" Luminous Daylight Palette */
-  --bg-paper: #eef4fa;
-  --bg-surface: rgba(255, 255, 255, 0.48);
-  --bg-card: rgba(255, 255, 255, 0.58);
-  --bg-card-subtle: rgba(255, 255, 255, 0.36);
-  --border-subtle: rgba(255, 255, 255, 0.64);
-  --border-strong: rgba(255, 255, 255, 0.84);
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --nav-space: 0rem;
+  --bg-paper: #f4f8fd;
+  --bg-surface: #ffffffbf;
+  --bg-card: #fffffff2;
+  --bg-card-subtle: #f2f6fc;
+  --border-subtle: #dce5f1;
+  --border-strong: #becde1;
 
-  /* Liquid Glass Optical Tokens */
-  --glass-bg: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.44) 52%,
-    rgba(244, 250, 255, 0.54) 100%
-  );
-  --glass-bg-elevated: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(255, 255, 255, 0.58) 100%
-  );
-  --glass-bg-subtle: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.52) 0%,
-    rgba(255, 255, 255, 0.28) 100%
-  );
-  --glass-blur: blur(22px) saturate(185%);
-  --glass-blur-heavy: blur(30px) saturate(200%);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-border-outer: rgba(15, 23, 42, 0.08);
-  --glass-specular:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
-    inset 1px 0 0 rgba(255, 255, 255, 0.52),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
-  --glass-shadow:
-    0 10px 32px rgba(15, 35, 66, 0.08),
-    0 2px 8px rgba(15, 35, 66, 0.04),
-    var(--glass-specular);
-  --glass-shadow-hover:
-    0 18px 42px rgba(15, 35, 66, 0.13),
-    0 4px 12px rgba(15, 35, 66, 0.06),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    inset 1px 0 0 rgba(255, 255, 255, 0.65),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  --glass-bg: linear-gradient(125deg, #ffffffed, #ffffffbd);
+  --glass-bg-elevated: linear-gradient(125deg, #fffffffa, #f9fcfff0);
+  --glass-bg-subtle: #f1f6fc;
+  --glass-blur: blur(18px) saturate(135%);
+  --glass-blur-heavy: blur(24px) saturate(145%);
+  --glass-border: #ffffffed;
+  --glass-shadow: 0 6px 22px #2046780b, 0 1px 3px #2046780c;
+  --glass-shadow-hover: 0 10px 30px #20467817, 0 1px 4px #2046780c;
 
-  /* Crisp Ink Typography over Translucent Surfaces */
-  --ink-primary: #0f172a;
-  --ink-secondary: #3b4b63;
-  --ink-muted: #607089;
-
-  /* Oceanic Azure-Cobalt Accent */
-  --accent-terracotta: #0a6fe8;
-  --accent-terracotta-hover: #0759c4;
-  --accent-terracotta-soft: rgba(10, 111, 232, 0.12);
+  --ink-primary: #102444;
+  --ink-secondary: #384f6b;
+  --ink-muted: #52657e;
+  --accent: #1756ce;
+  --accent-hover: #103f9f;
+  --accent-soft: #e3eeff;
 
   /* Smoked Obsidian Liquid Glass Panel (Charts) */
-  --dark-panel-bg: rgba(12, 20, 36, 0.78);
+  --dark-panel-bg: #11284a;
   --dark-panel-surface: rgba(255, 255, 255, 0.08);
   --dark-panel-text: #f4f8fc;
   --dark-panel-muted: #a6b7ce;
@@ -79,18 +50,37 @@
   --tw-flat: #4b5c75;
 
   /* Typography */
-  --font-serif: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
   --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
 
   /* Fluid Radii & Shadows */
-  --radius-btn: 999px;
-  --radius-card: 20px;
-  --radius-panel: 26px;
+  --radius-btn: 12px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
   --shadow-card: var(--glass-shadow);
-  --shadow-float:
-    0 20px 50px rgba(15, 35, 66, 0.18),
-    0 4px 16px rgba(15, 35, 66, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-float: 0 10px 30px #10244433;
+}
+
+html {
+  scroll-padding-block: 6.5rem 1rem;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --nav-space: calc(4.125rem + env(safe-area-inset-bottom));
+  }
+
+  html {
+    scroll-padding-block: 1rem calc(var(--nav-space) + 1rem);
+  }
+}
+
+html:has(.floating-compare-bar) {
+  scroll-padding-bottom: calc(var(--nav-space) + 10rem);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 *,
@@ -112,21 +102,18 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 12% 10%, rgba(125, 211, 252, 0.42) 0%, transparent 42%),
-    radial-gradient(circle at 86% 14%, rgba(165, 180, 252, 0.34) 0%, transparent 44%),
-    radial-gradient(circle at 74% 82%, rgba(110, 231, 183, 0.28) 0%, transparent 46%),
-    radial-gradient(circle at 18% 78%, rgba(253, 186, 116, 0.22) 0%, transparent 42%),
-    linear-gradient(160deg, #f3f8fe 0%, #e7f0f9 48%, #edf4fb 100%);
+    radial-gradient(ellipse at 80% 0%, #dbe9ff 0, transparent 54%),
+    radial-gradient(ellipse at 0 18%, #ddf5fa 0, transparent 42%),
+    var(--bg-paper);
   background-attachment: fixed;
   color: var(--ink-primary);
-  overflow-x: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-serif);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
   margin: 0;

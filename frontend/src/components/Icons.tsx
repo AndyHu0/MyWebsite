@@ -18,11 +18,18 @@ export function BrandMarkIcon({ size = 20, ...props }: IconProps) {
       aria-hidden="true"
       {...props}
     >
-      <path d="M12 2.5v19" />
-      <path d="M2.5 12h19" />
-      <path d="M5.3 5.3l13.4 13.4" />
-      <path d="M18.7 5.3L5.3 18.7" />
-      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M3 17v3m5-7v7m5-5v5m5-9v9" strokeWidth={2.6} />
+      <path d="m2 11 6-5 5 3 8-7m-5 0h5v5" stroke="#96f1ff" strokeWidth={2} />
+    </svg>
+  );
+}
+
+export function HomeIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round"
+      aria-hidden="true" {...props}>
+      <path d="M3 10 12 2l9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" />
     </svg>
   );
 }
@@ -255,6 +262,25 @@ export function CalculatorIcon({ size = 16, ...props }: IconProps) {
       <circle cx="8.5" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
       <circle cx="12" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
       <circle cx="15.5" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function ProfileIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" {...props}>
+      <circle cx="12" cy="7" r="4" />
+      <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" />
+    </svg>
+  );
+}
+
+export function BookmarkIcon({ size = 17, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4.5L5 21Z" />
     </svg>
   );
 }

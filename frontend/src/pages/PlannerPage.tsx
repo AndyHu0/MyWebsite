@@ -22,6 +22,8 @@ import type {
   InvestType,
   QaTranscriptEntry,
   SimulationMode,
+  SimulationRequest,
+  ProjectionSettings,
   SimulationResponse,
 } from "../types/etf";
 import {
@@ -31,8 +33,14 @@ import {
   formatTwd,
   getTaiwanTrendClass,
 } from "../utils/format";
+import { FUTURE_YEAR_OPTIONS, readQuickPlan } from "../utils/compound";
+import { Allocation, PlanSummary } from "../components/Portfolio";
+import { SavePlan } from "../components/SavePlan";
+import { readReport } from "../utils/reports";
+import { ScenarioControls } from "../components/ScenarioControls";
+import { defaultProjection, equalWeights, readPlan, rememberPlan } from "../utils/portfolio";
+import "../styles/planner.css";
 
-const FUTURE_YEAR_OPTIONS = [1, 3, 5, 10, 20];
 const HISTORICAL_YEAR_OPTIONS = [1, 2, 3];
 const MONTHLY_QUICK = [3_000, 5_000, 10_000, 20_000];
 const LUMP_QUICK = [50_000, 100_000, 300_000, 500_000];
@@ -63,26 +71,46 @@ export function PlannerPage() {
     []
   );
 
-  // If user arrives with ?tickers=..., jump straight to the simulator tab; otherwise start on AI Q&A
+  const [quickPlan] = useState(() => readQuickPlan(searchParams));
+  const [startNew] = useState(() => searchParams.get("tab") === "simulator");
+  const [reportId] = useState(() => searchParams.get("report"));
+  const [original] = useState(() => reportId ? readReport(reportId) : null);
+  const [saved] = useState(() => quickPlan || startNew ? null : original?.plan ?? readPlan());
   const [activeTab, setActiveTab] = useState<PlannerTab>(
-    initialTickersFromUrl.length > 0 ? "simulator" : "advisor"
+    startNew || initialTickersFromUrl.length > 0 || quickPlan || saved ? "simulator" : "advisor"
   );
+
+  // Consume the one-time handoff so a reload keeps subsequent edits.
+  useEffect(() => {
+    if ((quickPlan && searchParams.has("monthly")) || searchParams.has("report") || (startNew && searchParams.has("tab"))) {
+      const rest = new URLSearchParams(searchParams);
+      for (const key of ["monthly", "years", "annual_return_pct", "report", "tab"]) rest.delete(key);
+      setSearchParams(rest, { replace: true });
+    }
+  }, [quickPlan, searchParams, setSearchParams, startNew]);
 
   const [allEtfs, setAllEtfs] = useState<EtfItem[]>([]);
   const [pickerQuery, setPickerQuery] = useState("");
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [aiModel, setAiModel] = useState("gemini-2.5-flash");
 
-  const [simTickers, setSimTickers] = useState<string[]>(initialTickersFromUrl);
-  const [simWeights, setSimWeights] = useState<Record<string, number> | null>(
-    null
+  const [simTickers, setSimTickers] = useState<string[]>(
+    initialTickersFromUrl.length ? initialTickersFromUrl : saved?.tickers ?? []
   );
-  const [simMode, setSimMode] = useState<SimulationMode>("future");
-  const [investType, setInvestType] = useState<InvestType>("dca");
-  const [initialAmount, setInitialAmount] = useState<number>(100_000);
-  const [monthlyAmount, setMonthlyAmount] = useState<number>(10_000);
-  const [years, setYears] = useState<number>(10);
-  const [reinvestDividends, setReinvestDividends] = useState<boolean>(true);
+  const [simWeights, setSimWeights] = useState<Record<string, number> | null>(
+    saved?.tickers.join(",") === simTickers.join(",") ? saved.weights : null
+  );
+  const weights = useMemo(() => simWeights ?? equalWeights(simTickers), [simWeights, simTickers]);
+  const [simMode, setSimMode] = useState<SimulationMode>(saved?.mode ?? "future");
+  const [investType, setInvestType] = useState<InvestType>(saved?.investType ?? "dca");
+  const [initialAmount, setInitialAmount] = useState(saved?.initialAmount || 100_000);
+  const [monthlyAmount, setMonthlyAmount] = useState(quickPlan?.monthly ?? (saved?.monthlyAmount || 10_000));
+  const [years, setYears] = useState(quickPlan?.years ?? saved?.years ?? 10);
+  const [historyYears, setHistoryYears] = useState(saved?.historyYears ?? 3);
+  const [projection, setProjection] = useState<ProjectionSettings>(saved?.projection ?? {
+    ...defaultProjection, annual_return_pct: quickPlan?.rate ?? null,
+  });
+  const [reinvestDividends, setReinvestDividends] = useState(saved?.reinvestDividends ?? true);
   const [showCombined, setShowCombined] = useState<boolean>(true);
 
   const [simData, setSimData] = useState<SimulationResponse | null>(null);
@@ -108,7 +136,7 @@ export function PlannerPage() {
             preferred.length >= 2
               ? preferred
               : res.etfs.slice(0, Math.min(2, res.etfs.length)).map((e) => e.ticker);
-          setSimTickers(defaults);
+          setSimTickers(current => current.length ? current : defaults);
         }
       })
       .catch(() => {});
@@ -160,11 +188,13 @@ export function PlannerPage() {
   }, [allEtfs, pickerQuery, popularEtfs]);
 
   const effectiveYears =
-    simMode === "historical" ? Math.min(3, Math.max(1, years)) : years;
+    simMode === "historical" ? historyYears : years;
 
   const amountValidationHint = useMemo(() => {
     const cleanInit = Math.round(initialAmount);
     const cleanMonthly = Math.round(monthlyAmount);
+    if (investType !== "dca" && cleanInit > 50_000_000) return "單筆投入上限為 NT$50,000,000。";
+    if (investType !== "lump_sum" && cleanMonthly > 5_000_000) return "每月投入上限為 NT$5,000,000。";
     if (investType === "lump_sum" && cleanInit < 1000) {
       return "單筆投入金額至少需為 NT$1,000。";
     }
@@ -177,37 +207,43 @@ export function PlannerPage() {
     return null;
   }, [investType, initialAmount, monthlyAmount]);
 
-  useEffect(() => {
-    if (simTickers.length === 0) {
-      setSimData(null);
-      setSimError(null);
-      return;
-    }
-    if (amountValidationHint) {
-      setSimError(null);
-      return;
-    }
+  const simulation = useMemo<SimulationRequest>(() => ({
+    tickers: simTickers,
+    weights: simTickers.length > 1 ? weights : null,
+    mode: simMode,
+    invest_type: investType,
+    initial_amount: investType === "dca" ? 0 : initialAmount,
+    monthly_amount: investType === "lump_sum" ? 0 : monthlyAmount,
+    years: effectiveYears,
+    reinvest_dividends: reinvestDividends,
+    ...(simMode === "future" ? {...projection, shock_year: Math.min(projection.shock_year, effectiveYears)} : {}),
+  }), [simTickers, weights, simMode, investType, initialAmount, monthlyAmount, effectiveYears, reinvestDividends, projection]);
 
+  useEffect(() => {
+    if (activeTab === "simulator" && simTickers.length && !amountValidationHint) {
+      rememberPlan({tickers: simTickers, mode: simMode, weights, investType, initialAmount,
+        monthlyAmount, years, historyYears, projection, reinvestDividends});
+    }
+  }, [activeTab, simTickers, simMode, weights, investType, initialAmount, monthlyAmount,
+    years, historyYears, projection, reinvestDividends, amountValidationHint]);
+
+  useEffect(() => {
+    setSimError(null);
+    if (!simulation.tickers.length || amountValidationHint) {
+      setSimData(null);
+      setSimLoading(false);
+      return;
+    }
+    setSimLoading(true);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setSimLoading(true);
-      setSimError(null);
-      runSimulation(
-        {
-          tickers: simTickers,
-          weights: simWeights,
-          mode: simMode,
-          invest_type: investType,
-          initial_amount: investType === "dca" ? 0 : Math.round(initialAmount),
-          monthly_amount: investType === "lump_sum" ? 0 : Math.round(monthlyAmount),
-          years: effectiveYears,
-          reinvest_dividends: reinvestDividends,
-        },
-        controller.signal
-      )
-        .then((res) => setSimData(res))
+      runSimulation(simulation, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) setSimData(res);
+        })
         .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "AbortError") return;
+          if (controller.signal.aborted) return;
+          setSimData(null);
           setSimError(err instanceof Error ? err.message : "無法計算試算結果");
         })
         .finally(() => {
@@ -221,30 +257,25 @@ export function PlannerPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [
-    simTickers,
-    simWeights,
-    simMode,
-    investType,
-    initialAmount,
-    monthlyAmount,
-    effectiveYears,
-    reinvestDividends,
-    amountValidationHint,
-  ]);
+  }, [simulation, amountValidationHint]);
 
-  const applySuggestedSimulation = (res: AiRecommendResponse) => {
+  const canAnalyze = !aiLoading && !simLoading && !!simData?.summaries.length &&
+    !simData.unavailable_tickers.length && !amountValidationHint;
+
+  const applySuggestedSimulation = (res: AiRecommendResponse, targetMode = res.simulation_preview.mode) => {
     const s = res.suggested_simulation;
-    const targetMode = res.simulation_preview.mode;
+    if (res.simulation_preview.mode === "future") {
+      const {annual_return_pct, inflation_pct, shock_pct, shock_year} = res.simulation_preview.params;
+      setProjection({annual_return_pct, inflation_pct, shock_pct, shock_year});
+      setYears(s.years);
+    }
+    if (targetMode === "historical") setHistoryYears(Math.min(3, s.years));
     setSimMode(targetMode);
     setSimTickers(s.tickers);
     setSimWeights(s.weights);
     setInvestType(s.invest_type);
     if (s.initial_amount > 0) setInitialAmount(Math.round(s.initial_amount));
     if (s.monthly_amount > 0) setMonthlyAmount(Math.round(s.monthly_amount));
-    setYears(
-      targetMode === "historical" ? Math.min(3, Math.max(1, s.years)) : s.years
-    );
     setReinvestDividends(s.reinvest_dividends);
     setShowCombined(true);
     setSearchParams({ tickers: s.tickers.join(",") }, { replace: true });
@@ -277,7 +308,8 @@ export function PlannerPage() {
   };
 
   const handleAnalyzeCurrentSimulation = async () => {
-    if (simTickers.length === 0 || amountValidationHint) return;
+    if (!canAnalyze) return;
+    setAiResult(null);
     setActiveTab("advisor");
     setAiLoading(true);
     setAiError(null);
@@ -286,16 +318,7 @@ export function PlannerPage() {
     try {
       const res = await requestAiRecommendation({
         mode: "analyze_simulation",
-        simulation: {
-          tickers: simTickers,
-          weights: simWeights,
-          mode: simMode,
-          invest_type: investType,
-          initial_amount: investType === "dca" ? 0 : Math.round(initialAmount),
-          monthly_amount: investType === "lump_sum" ? 0 : Math.round(monthlyAmount),
-          years: effectiveYears,
-          reinvest_dividends: reinvestDividends,
-        },
+        simulation,
       });
       setAiResult(res);
       setAiResultId((n) => n + 1);
@@ -323,21 +346,28 @@ export function PlannerPage() {
     }
   };
 
-  const handleModeSwitch = (nextMode: SimulationMode) => {
-    setSimMode(nextMode);
-    if (nextMode === "historical" && years > 3) {
-      setYears(3);
-    } else if (nextMode === "future" && years <= 3) {
-      setYears(10);
-    }
-  };
+  const analyzeButton = (
+    <button type="button" className="btn btn-primary btn-sm"
+      disabled={!canAnalyze} onClick={handleAnalyzeCurrentSimulation}>
+      <SparklesIcon size={14} />
+      {aiConfigured ? "請 AI 解析這組試算" : "依站內規則解析"}
+    </button>
+  );
 
   return (
     <div className="planner-page">
       <header className="page-header-clean">
         <h1>試算與 AI 解析</h1>
-        <p>透過問答讓 AI 協助規劃買法，或直接自由調整金額與時間對照不同 ETF。</p>
+        <p>調整投入比例、試算不同市場情境，或透過問答建立配置。</p>
       </header>
+
+      {reportId && (
+        <div className="reopened-plan">
+          {original ? (
+            <>已帶入「<Link to={"/my/" + original.id}>{original.name}</Link>」的條件，依目前資料重算。原報告期末資產為 {formatTwd(original.end)}，再次儲存會建立新規劃。</>
+          ) : <>此瀏覽器找不到指定的規劃，已返回一般試算。<Link to="/my">查看我的投資</Link></>}
+        </div>
+      )}
 
       <div className="planner-primary-tabs" role="tablist" aria-label="功能切換">
         <button
@@ -350,7 +380,7 @@ export function PlannerPage() {
           onClick={() => setActiveTab("advisor")}
         >
           <SparklesIcon size={16} />
-          AI 問答規劃
+          {aiConfigured === false ? "問答規劃" : "AI 問答規劃"}
         </button>
         <button
           type="button"
@@ -362,7 +392,7 @@ export function PlannerPage() {
           onClick={() => setActiveTab("simulator")}
         >
           <CalculatorIcon size={16} />
-          金額與時間對照
+          投資試算與回測
         </button>
       </div>
 
@@ -373,7 +403,7 @@ export function PlannerPage() {
           {aiLoading && (
             <div className="ai-notice-bar" role="status" aria-live="polite">
               <SparklesIcon size={16} />
-              <span>正在結合站內數據產生 AI 解析，請稍候…</span>
+              <span>正在結合站內數據產生解析，請稍候…</span>
             </div>
           )}
 
@@ -386,8 +416,8 @@ export function PlannerPage() {
                 setAiError(null);
                 setWizardKey((k) => k + 1);
               }}
-              onViewSimulator={() => {
-                applySuggestedSimulation(aiResult);
+              onViewSimulator={(mode) => {
+                applySuggestedSimulation(aiResult, mode);
                 setActiveTab("simulator");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
@@ -414,7 +444,7 @@ export function PlannerPage() {
                 role="tab"
                 aria-selected={simMode === "future"}
                 className={`sim-mode-pill ${simMode === "future" ? "active" : ""}`}
-                onClick={() => handleModeSwitch("future")}
+                onClick={() => setSimMode("future")}
               >
                 未來試算（1–20 年）
               </button>
@@ -425,23 +455,17 @@ export function PlannerPage() {
                 className={`sim-mode-pill ${
                   simMode === "historical" ? "active" : ""
                 }`}
-                onClick={() => handleModeSwitch("historical")}
+                onClick={() => setSimMode("historical")}
               >
                 歷史回測（1–3 年）
               </button>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={
-                simTickers.length === 0 || aiLoading || Boolean(amountValidationHint)
-              }
-              onClick={handleAnalyzeCurrentSimulation}
-            >
-              <SparklesIcon size={14} />
-              請 AI 解析這組試算
-            </button>
+            <div className="plan-actions">
+              <button className="btn btn-secondary btn-sm" disabled={!simData || simLoading}
+                onClick={() => document.getElementById("plan-results")?.scrollIntoView()}>查看結果 ↓</button>
+              {analyzeButton}
+            </div>
           </div>
 
           <div className="sim-controls-card">
@@ -450,25 +474,6 @@ export function PlannerPage() {
                 <span className="sim-control-label tabular-nums">
                   對照標的（{simTickers.length} / 4 檔）
                 </span>
-                {simWeights && simTickers.length >= 2 && (
-                  <div className="sim-weight-controls">
-                    <label className="sim-checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={showCombined}
-                        onChange={(e) => setShowCombined(e.target.checked)}
-                      />
-                      顯示 AI 加權組合線
-                    </label>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setSimWeights(null)}
-                    >
-                      清除權重
-                    </button>
-                  </div>
-                )}
               </div>
 
               <div className="sim-selected-and-search">
@@ -527,7 +532,8 @@ export function PlannerPage() {
               </div>
             </div>
 
-            <div className="sim-divider" />
+            <Allocation tickers={simTickers} weights={weights} initial={simulation.initial_amount}
+              monthly={simulation.monthly_amount} onChange={setSimWeights} onReset={() => setSimWeights(null)} />
 
             <div className="sim-control-row">
               <span className="sim-control-label">投入方式</span>
@@ -639,7 +645,7 @@ export function PlannerPage() {
                       className={`preset-chip tabular-nums ${
                         effectiveYears === yr ? "active" : ""
                       }`}
-                      onClick={() => setYears(yr)}
+                      onClick={() => simMode === "future" ? setYears(yr) : setHistoryYears(yr)}
                     >
                       {yr} 年
                     </button>
@@ -657,6 +663,12 @@ export function PlannerPage() {
                 </label>
               </div>
             </div>
+            {simMode === "future" ? (
+              <ScenarioControls years={years} settings={projection} onChange={setProjection} />
+            ) : (
+              <p className="plan-note">每月於當月首個共同交易日投入。未勾選含息還原時只採收盤價，不計領出配息。回測以可用的共同交易日為限，最長 3 年。</p>
+            )}
+            <small className="plan-note">此分頁會保留最近的試算條件。增減標的時，投入比例會重新均分。</small>
           </div>
 
           {amountValidationHint && (
@@ -673,7 +685,8 @@ export function PlannerPage() {
               <h3>正在計算對照曲線…</h3>
             </div>
           ) : simData ? (
-            <>
+            <div id="plan-results" aria-busy={simLoading}>
+              {simLoading && <div role="status">更新試算中…</div>}
               {simData.unavailable_tickers.length > 0 && (
                 <div className="ai-notice-bar" role="status">
                   <InfoIcon size={16} />
@@ -682,13 +695,29 @@ export function PlannerPage() {
                     {simData.unavailable_tickers
                       .map((u) => `${u.ticker} ${u.name}`)
                       .join("、")}
-                    （可改看「未來試算」）。
+                    。僅顯示有資料的個別標的，無法回測或解析整體配置。
                   </span>
                 </div>
               )}
 
+              <PlanSummary data={simData} />
+              {!!simData.summaries.length && !simData.unavailable_tickers.length && (
+                <div className="plan-actions">
+                  {simData.combined_portfolio && <label className="sim-checkbox-label">
+                  <input type="checkbox" checked={showCombined} onChange={e => setShowCombined(e.target.checked)} />
+                  顯示整體配置曲線
+                  </label>}
+                  <div className="plan-actions">
+                    <SavePlan data={simData} disabled={simLoading} />
+                    {analyzeButton}
+                  </div>
+                </div>
+              )}
               <SimulationChart data={simData} showCombined={showCombined} />
 
+              {simData.summaries.length > 1 && (
+                <p className="plan-note">下方以全額預算分別投入各檔 ETF，方便與整體配置比較。各檔期末金額不可相加。</p>
+              )}
               {simData.summaries.length > 0 && (
                 <div className="sim-summary-grid tabular-nums">
                   {simData.mode === "future"
@@ -706,7 +735,7 @@ export function PlannerPage() {
                           </div>
 
                           <div className="sim-summary-big">
-                            <span>{simData.params.years} 年中性預估資產</span>
+                            <span>{simData.params.years} 年基準預估資產</span>
                             <strong>{formatTwd(item.ending_value_base)}</strong>
                           </div>
 
@@ -729,7 +758,7 @@ export function PlannerPage() {
                           </div>
 
                           <div className="sim-card-foot">
-                            推估年化 {formatPct(item.assumed_annual_return_pct)} · 費用率{" "}
+                            費後年化假設 {formatPct(item.assumed_annual_return_pct)} · 費用率{" "}
                             {formatPct(item.expense_ratio)}
                           </div>
                         </article>
@@ -750,7 +779,7 @@ export function PlannerPage() {
                           </div>
 
                           <div className="sim-summary-big">
-                            <span>期末實際市值</span>
+                            <span>回測期末市值</span>
                             <strong>{formatTwd(item.ending_value)}</strong>
                           </div>
 
@@ -830,7 +859,8 @@ export function PlannerPage() {
                   </div>
                 </section>
               )}
-            </>
+              <small className="plan-note">{simData.disclaimer}</small>
+            </div>
           ) : null}
         </section>
       )}

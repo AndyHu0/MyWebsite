@@ -1,11 +1,16 @@
 import type { DimensionKey, EtfCategory, EtfItem } from "../types/etf";
 
-export type SortOption =
-  | "ticker"
-  | "expense_asc"
-  | "yield_desc"
-  | "aum_desc"
-  | "return_desc";
+export const SORT_OPTIONS = {
+  ticker: "依代號排序",
+  expense_asc: "費用率低至高",
+  yield_desc: "殖利率高至低",
+  aum_desc: "規模大至小",
+  return_desc: "年報酬高至低",
+  volatility_asc: "波動度低至高",
+  volume_desc: "日均量高至低",
+} as const;
+
+export type SortOption = keyof typeof SORT_OPTIONS;
 
 export interface EtfFilterState {
   query: string;
@@ -16,6 +21,7 @@ export interface EtfFilterState {
   maxVolatility: number; // 5 ~ 35 (%)
   requireGood: DimensionKey[];
   sortBy: SortOption;
+  favoritesOnly: boolean;
 }
 
 export const DEFAULT_ETF_FILTER: EtfFilterState = {
@@ -27,10 +33,12 @@ export const DEFAULT_ETF_FILTER: EtfFilterState = {
   maxVolatility: 35,
   requireGood: [],
   sortBy: "ticker",
+  favoritesOnly: false,
 };
 
 export function isDefaultFilter(filter: EtfFilterState): boolean {
   return (
+    !filter.favoritesOnly &&
     filter.query.trim() === "" &&
     filter.category === "all" &&
     filter.maxExpenseRatio === DEFAULT_ETF_FILTER.maxExpenseRatio &&
@@ -44,23 +52,26 @@ export function isDefaultFilter(filter: EtfFilterState): boolean {
 
 export function filterAndSortEtfs(
   etfs: readonly EtfItem[],
-  filter: EtfFilterState
+  filter: EtfFilterState,
+  favorites: ReadonlySet<string> = new Set()
 ): EtfItem[] {
   const normalizedQuery = filter.query.trim().toLowerCase();
 
   const filtered = etfs.filter((etf) => {
+    if (filter.favoritesOnly && !favorites.has(etf.ticker)) return false;
     if (filter.category !== "all" && etf.category !== filter.category) {
       return false;
     }
 
     if (normalizedQuery.length > 0) {
-      const haystack = `${etf.ticker} ${etf.name} ${etf.tracking_index} ${etf.issuer}`.toLowerCase();
+      const haystack = `${etf.ticker} ${etf.name} ${etf.category_label} ${etf.tracking_index} ${etf.issuer}`.toLowerCase();
       if (!haystack.includes(normalizedQuery)) {
         return false;
       }
     }
 
-    if (etf.expense_ratio > filter.maxExpenseRatio + 1e-9) {
+    if (filter.maxExpenseRatio < DEFAULT_ETF_FILTER.maxExpenseRatio &&
+        etf.expense_ratio > filter.maxExpenseRatio + 1e-9) {
       return false;
     }
 
@@ -72,7 +83,8 @@ export function filterAndSortEtfs(
       return false;
     }
 
-    if (etf.volatility_1y > filter.maxVolatility + 1e-9) {
+    if (filter.maxVolatility < DEFAULT_ETF_FILTER.maxVolatility &&
+        etf.volatility_1y > filter.maxVolatility + 1e-9) {
       return false;
     }
 
@@ -96,6 +108,10 @@ export function filterAndSortEtfs(
         return b.aum_billion - a.aum_billion || a.ticker.localeCompare(b.ticker);
       case "return_desc":
         return b.annual_return_1y - a.annual_return_1y || a.ticker.localeCompare(b.ticker);
+      case "volatility_asc":
+        return a.volatility_1y - b.volatility_1y || a.ticker.localeCompare(b.ticker);
+      case "volume_desc":
+        return b.avg_daily_volume - a.avg_daily_volume || a.ticker.localeCompare(b.ticker);
       case "ticker":
       default:
         return a.ticker.localeCompare(b.ticker);

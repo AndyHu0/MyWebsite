@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { DimensionKey, EtfCategory } from "../types/etf";
 import {
   DEFAULT_ETF_FILTER,
+  SORT_OPTIONS,
   isDefaultFilter,
   type EtfFilterState,
   type SortOption,
@@ -13,6 +14,8 @@ interface FilterPanelProps {
   onChange: (next: EtfFilterState) => void;
   matchedCount: number;
   totalCount: number;
+  layout: "cards" | "table";
+  onLayout: (layout: "cards" | "table") => void;
 }
 
 const CATEGORY_OPTIONS: { value: "all" | EtfCategory; label: string }[] = [
@@ -45,6 +48,8 @@ export function FilterPanel({
   onChange,
   matchedCount,
   totalCount,
+  layout,
+  onLayout,
 }: FilterPanelProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -69,7 +74,7 @@ export function FilterPanel({
           <input
             type="search"
             className="search-input"
-            placeholder="搜尋代號或名稱（例：0050、高股息、美債）"
+            placeholder="搜尋代號、名稱、指數或投信"
             value={filter.query}
             onChange={(e) => onChange({ ...filter, query: e.target.value })}
             aria-label="搜尋台股 ETF"
@@ -80,6 +85,7 @@ export function FilterPanel({
           {CATEGORY_OPTIONS.map((opt) => (
             <button
               key={opt.value}
+              aria-pressed={filter.category === opt.value}
               type="button"
               className={`chip-btn ${
                 filter.category === opt.value ? "active" : ""
@@ -90,52 +96,22 @@ export function FilterPanel({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="filter-toolbar-row">
-        <span className="match-counter tabular-nums">
-          顯示 <strong>{matchedCount}</strong> / {totalCount} 檔
-        </span>
-
-        <div className="filter-meta-actions">
-          <select
-            className="sort-select"
-            value={filter.sortBy}
-            onChange={(e) =>
-              onChange({ ...filter, sortBy: e.target.value as SortOption })
-            }
-            aria-label="排序方式"
-          >
-            <option value="ticker">依代號排序</option>
-            <option value="expense_asc">費用率由低到高</option>
-            <option value="yield_desc">殖利率由高到低</option>
-            <option value="aum_desc">規模由大到小</option>
-            <option value="return_desc">近一年報酬由高到低</option>
-          </select>
-
-          <button
-            type="button"
-            className={`btn btn-secondary btn-sm ${showAdvanced ? "btn--active" : ""}`}
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            <SlidersIcon size={14} />
-            進階篩選
-            {advancedCount > 0 && (
-              <span className="nav-count-pill tabular-nums">{advancedCount}</span>
-            )}
-          </button>
-
-          {!resetDisabled && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => onChange(DEFAULT_ETF_FILTER)}
-            >
-              重設
-            </button>
+        <button type="button" className={`chip-btn ${filter.favoritesOnly ? "active" : ""}`}
+          aria-pressed={filter.favoritesOnly} onClick={() => onChange({ ...filter, favoritesOnly: !filter.favoritesOnly })}>
+          <span aria-hidden="true">★</span> 收藏
+        </button>
+        <button
+          type="button"
+          className={`btn btn-secondary btn-sm ${showAdvanced ? "btn--active" : ""}`}
+          aria-expanded={showAdvanced}
+          onClick={() => setShowAdvanced((v) => !v)}
+        >
+          <SlidersIcon size={14} />
+          進階篩選
+          {advancedCount > 0 && (
+            <span className="nav-count-pill tabular-nums">{advancedCount}</span>
           )}
-        </div>
+        </button>
       </div>
 
       {showAdvanced && (
@@ -145,7 +121,7 @@ export function FilterPanel({
               <div className="slider-header">
                 <span className="slider-label">費用率上限</span>
                 <span className="slider-value tabular-nums">
-                  ≤ {filter.maxExpenseRatio.toFixed(2)}%
+                  {filter.maxExpenseRatio === DEFAULT_ETF_FILTER.maxExpenseRatio ? "不限" : `≤ ${filter.maxExpenseRatio.toFixed(2)}%`}
                 </span>
               </div>
               <input
@@ -205,7 +181,7 @@ export function FilterPanel({
               <div className="slider-header">
                 <span className="slider-label">最大波動度</span>
                 <span className="slider-value tabular-nums">
-                  ≤ {filter.maxVolatility.toFixed(0)}%
+                  {filter.maxVolatility === DEFAULT_ETF_FILTER.maxVolatility ? "不限" : `≤ ${filter.maxVolatility}%`}
                 </span>
               </div>
               <input
@@ -229,6 +205,7 @@ export function FilterPanel({
               return (
                 <button
                   key={item.key}
+                  aria-pressed={active}
                   type="button"
                   className={`chip-btn ${active ? "active" : ""}`}
                   onClick={() => toggleRequireGood(item.key)}
@@ -240,6 +217,67 @@ export function FilterPanel({
           </div>
         </div>
       )}
+      {!showAdvanced && advancedCount > 0 && (
+        <div className="active-filters">
+          {filter.maxExpenseRatio !== DEFAULT_ETF_FILTER.maxExpenseRatio &&
+            <button type="button" onClick={() => onChange({ ...filter, maxExpenseRatio: DEFAULT_ETF_FILTER.maxExpenseRatio })}>費用率 ≤ {filter.maxExpenseRatio}% ×</button>}
+          {filter.minDividendYield > 0 &&
+            <button type="button" onClick={() => onChange({ ...filter, minDividendYield: 0 })}>殖利率 ≥ {filter.minDividendYield}% ×</button>}
+          {filter.minAumBillion > 0 &&
+            <button type="button" onClick={() => onChange({ ...filter, minAumBillion: 0 })}>規模 ≥ {filter.minAumBillion} 億 ×</button>}
+          {filter.maxVolatility !== DEFAULT_ETF_FILTER.maxVolatility &&
+            <button type="button" onClick={() => onChange({ ...filter, maxVolatility: DEFAULT_ETF_FILTER.maxVolatility })}>波動度 ≤ {filter.maxVolatility}% ×</button>}
+          {GOOD_DIMENSION_TOGGLES.filter(item => filter.requireGood.includes(item.key)).map(item =>
+            <button key={item.key} type="button" onClick={() => toggleRequireGood(item.key)}>{item.label} ×</button>
+          )}
+        </div>
+      )}
+
+      <div className="filter-toolbar-row">
+        <div className="filter-status">
+          <span className="match-counter tabular-nums" role="status">
+            顯示 <strong>{matchedCount}</strong> / {totalCount} 檔
+          </span>
+          {!resetDisabled && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => onChange(DEFAULT_ETF_FILTER)}
+            >
+              重設
+            </button>
+          )}
+        </div>
+        <div className="filter-meta-actions">
+          <select
+            className="sort-select"
+            value={filter.sortBy}
+            onChange={(e) =>
+              onChange({ ...filter, sortBy: e.target.value as SortOption })
+            }
+            aria-label="排序方式"
+          >
+            {Object.entries(SORT_OPTIONS).map(([key, label]) =>
+              <option key={key} value={key}>{label}</option>
+            )}
+          </select>
+
+          <div className="layout-switch" role="group" aria-label="清單顯示方式">
+            <button type="button" aria-pressed={layout === "cards"} onClick={() => onLayout("cards")}>
+              <svg width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z" />
+              </svg>
+              卡片
+            </button>
+            <button type="button" aria-pressed={layout === "table"} onClick={() => onLayout("table")}>
+              <svg width="16" height="16" stroke="currentColor" fill="none" aria-hidden="true">
+                <path d="M1 2h14v12H1zM1 6h14M1 10h14M6 2v12" />
+              </svg>
+              表格
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

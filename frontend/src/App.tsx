@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Link,
   Navigate,
-  NavLink,
   Route,
   Routes,
   useLocation,
 } from "react-router-dom";
 import {
-  BookOpenIcon,
+  HomeIcon,
+  ProfileIcon,
   BrandMarkIcon,
   ExternalLinkIcon,
   SlidersIcon,
@@ -17,8 +17,10 @@ import {
 } from "./components/Icons";
 import { DetailPage } from "./pages/DetailPage";
 import { GuidePage } from "./pages/GuidePage";
-import { OverviewPage } from "./pages/OverviewPage";
-import { PlannerPage } from "./pages/PlannerPage";
+
+const OverviewPage = lazy(() => import("./pages/OverviewPage").then(m => ({ default: m.OverviewPage })));
+const PlannerPage = lazy(() => import("./pages/PlannerPage").then(m => ({ default: m.PlannerPage })));
+const MyPage = lazy(() => import("./pages/MyPage"));
 
 const STORAGE_KEY = "tw_etf_compare_tickers";
 
@@ -45,6 +47,47 @@ function CompareRedirect() {
   const params = new URLSearchParams(search);
   params.set("view", "compare");
   return <Navigate to={`/etfs?${params.toString()}`} replace />;
+}
+
+function SiteHeader({ compareCount }: { compareCount: number }) {
+  const { pathname } = useLocation();
+  const exploring = pathname === "/etfs" || pathname.startsWith("/etf/");
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return (
+    <header className="site-header">
+      <Link to="/" className="brand-link">
+        <span className="brand-mark"><BrandMarkIcon size={26} /></span>
+        台股 ETF 指南
+      </Link>
+      <nav className="site-nav" aria-label="主導覽列">
+        <Link to="/" aria-current={pathname === "/" ? "page" : undefined}>
+          <HomeIcon size={18} />
+          首頁
+        </Link>
+        <Link to="/etfs" aria-current={exploring ? "location" : undefined}>
+          <SlidersIcon size={18} />
+          ETF 探索
+          {compareCount > 0 && (
+            <span className="nav-count-pill" aria-label={`已選 ${compareCount} 檔比較`}>
+              {compareCount}
+            </span>
+          )}
+        </Link>
+        <Link to="/planner" aria-current={pathname === "/planner" ? "page" : undefined}>
+          <SparklesIcon size={18} />
+          投資規劃
+        </Link>
+        <Link to="/my" aria-current={pathname === "/my" || pathname.startsWith("/my/") ? "page" : undefined}>
+          <ProfileIcon />
+          我的投資
+        </Link>
+      </nav>
+    </header>
+  );
 }
 
 export function App() {
@@ -80,98 +123,40 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <div className="liquid-ambient" aria-hidden="true">
-        <span className="liquid-orb liquid-orb--1" />
-        <span className="liquid-orb liquid-orb--2" />
-        <span className="liquid-orb liquid-orb--3" />
-      </div>
       <div className="app-shell">
-        <header className="site-header">
-          <div className="site-header-inner">
-            <Link to="/" className="brand-link">
-              <span className="brand-mark">
-                <BrandMarkIcon size={18} />
-              </span>
-              <span className="brand-title">台股 ETF 指南</span>
-            </Link>
-
-            <nav className="site-nav" aria-label="主導覽列">
-              <NavLink
-                to="/"
-                end
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <BookOpenIcon size={15} />
-                認識 ETF
-              </NavLink>
-
-              <NavLink
-                to="/planner"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <SparklesIcon size={15} />
-                試算與 AI 解析
-              </NavLink>
-
-              <NavLink
-                to="/etfs"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <SlidersIcon size={15} />
-                ETF 總覽與比較
-                {selectedTickers.length > 0 && (
-                  <span className="nav-count-pill tabular-nums">
-                    {selectedTickers.length}
-                  </span>
-                )}
-              </NavLink>
-
-              <a
-                href="/admin/"
-                className="nav-link"
-                rel="noopener noreferrer"
-              >
-                管理後台
-                <ExternalLinkIcon size={13} />
-              </a>
-            </nav>
-          </div>
-        </header>
+        <SiteHeader compareCount={selectedTickers.length} />
 
         <main className="main-container">
-          <Routes>
-            <Route path="/" element={<GuidePage />} />
-            <Route path="/guide" element={<Navigate to="/" replace />} />
-            <Route
-              path="/etfs"
-              element={
-                <OverviewPage
-                  selectedTickers={selectedTickers}
-                  onToggleCompare={handleToggleCompare}
-                  onSetSelectedTickers={setSelectedTickers}
-                  onClearCompare={handleClearCompare}
-                />
-              }
-            />
-            <Route path="/planner" element={<PlannerPage />} />
-            <Route
-              path="/etf/:ticker"
-              element={
-                <DetailPage
-                  selectedTickers={selectedTickers}
-                  onToggleCompare={handleToggleCompare}
-                />
-              }
-            />
-            <Route path="/compare" element={<CompareRedirect />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<p role="status">載入中…</p>}>
+            <Routes>
+              <Route path="/" element={<GuidePage />} />
+              <Route path="/guide" element={<Navigate to="/" replace />} />
+              <Route
+                path="/etfs"
+                element={
+                  <OverviewPage
+                    selectedTickers={selectedTickers}
+                    onToggleCompare={handleToggleCompare}
+                    onSetSelectedTickers={setSelectedTickers}
+                    onClearCompare={handleClearCompare}
+                  />
+                }
+              />
+              <Route path="/my/:id?" element={<MyPage />} />
+              <Route path="/planner" element={<PlannerPage />} />
+              <Route
+                path="/etf/:ticker"
+                element={
+                  <DetailPage
+                    selectedTickers={selectedTickers}
+                    onToggleCompare={handleToggleCompare}
+                  />
+                }
+              />
+              <Route path="/compare" element={<CompareRedirect />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
 
         <footer className="site-footer">
@@ -179,6 +164,7 @@ export function App() {
             <span>
               本網站資料與試算結果僅供課程教學與研究參考，不構成投資建議・全台幣計價（紅漲綠跌），四大面向獨立呈現不打單一總分。
             </span>
+            <a href="/admin/">管理後台 <ExternalLinkIcon size={14} /></a>
           </div>
         </footer>
       </div>

@@ -16,6 +16,7 @@ import {
 } from "../types/etf";
 import {
   formatAum,
+  formatDateTime,
   formatPct,
   formatPrice,
   formatSignedLots,
@@ -141,6 +142,8 @@ export function ComparePage({
 
   const activeTickers = urlTickers.length > 0 ? urlTickers : selectedTickers;
   const activeKey = activeTickers.join(",");
+  const [pickerOpen, setPickerOpen] = useState(activeTickers.length < 2);
+  const showPicker = pickerOpen || activeTickers.length < 2;
 
   const etfByTicker = useMemo(
     () => new Map(allEtfs.map((e) => [e.ticker, e])),
@@ -199,6 +202,7 @@ export function ComparePage({
   useEffect(() => {
     if (activeTickers.length < 2 || activeTickers.length > 4) {
       setCompareData(null);
+      setLoadingCompare(false);
       setError(null);
       return;
     }
@@ -278,12 +282,12 @@ export function ComparePage({
       <section className="compare-selector-panel" aria-label="選擇比較標的">
         <div className="compare-selector-head">
           <span className="match-counter tabular-nums">
-            已選擇 <strong>{activeTickers.length}</strong> / 4 檔（需選 2–4 檔）
+            已選 <strong>{activeTickers.length}</strong> / 4 檔
           </span>
           {embedded && activeTickers.length >= 1 ? (
             <Link
               to={`/planner?tickers=${encodeURIComponent(activeTickers.join(","))}`}
-              className="btn btn-secondary btn-sm"
+              className="btn btn-primary btn-sm"
             >
               <CalculatorIcon size={14} />
               帶入金額時間試算 →
@@ -324,63 +328,72 @@ export function ComparePage({
           )}
         </div>
 
-        <div className="compare-picker-search-row">
-          <div className="search-field compare-picker-search">
-            <span className="search-field-icon">
-              <SearchIcon size={16} />
-            </span>
-            <input
-              type="search"
-              className="search-input"
-              value={pickerQuery}
-              onChange={(e) => setPickerQuery(e.target.value)}
-              placeholder="搜尋代號或名稱加入比較，例如 0050、00679B、高股息..."
-              aria-label="搜尋代號或名稱加入比較"
-            />
+        {activeTickers.length >= 2 && (
+          <button type="button" className="picker-toggle" aria-expanded={showPicker}
+            aria-controls="compare-picker" onClick={() => setPickerOpen(!pickerOpen)}>
+            {showPicker ? "收起選股區 −" : "調整比較標的 ＋"}
+          </button>
+        )}
+        <div id="compare-picker" hidden={!showPicker}>
+          <div className="compare-picker-search-row">
+            <div className="search-field compare-picker-search">
+              <span className="search-field-icon">
+                <SearchIcon size={16} />
+              </span>
+              <input
+                type="search"
+                className="search-input"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="搜尋代號、名稱或類型"
+                aria-label="搜尋代號或名稱加入比較"
+              />
+            </div>
+            {pickerQuery.trim() !== "" && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPickerQuery("")}
+              >
+                清除搜尋
+              </button>
+            )}
           </div>
-          {pickerQuery.trim() !== "" && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setPickerQuery("")}
-            >
-              清除搜尋
-            </button>
+
+          <div className="compare-picker-caption tabular-nums">
+            {pickerResults.isSearching
+              ? pickerResults.totalMatches > 12
+                ? `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔（顯示前 12 檔）`
+                : `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔`
+              : `熱門成交量快速挑選（前 ${pickerResults.items.length} 檔・共收錄 ${allEtfs.length} 檔）`}
+          </div>
+
+          {pickerResults.items.length === 0 ? (
+            <p className="compare-picker-empty">
+              找不到符合「{pickerQuery.trim()}」的台股 ETF，請嘗試其他代號或關鍵字。
+            </p>
+          ) : (
+            <div className="compare-chips-wrap">
+              {pickerResults.items.map((etf) => {
+                const active = activeTickers.includes(etf.ticker);
+                const disabled = !active && activeTickers.length >= 4;
+                return (
+                  <button
+                    key={etf.ticker}
+                    type="button"
+                    className={`chip-btn tabular-nums ${active ? "active" : ""}`}
+                    disabled={disabled}
+                    aria-pressed={active}
+                    onClick={() => handleToggleTicker(etf.ticker)}
+                  >
+                    {active && <CheckIcon size={14} />}
+                    {etf.ticker} {etf.name}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
-
-        <div className="compare-picker-caption tabular-nums">
-          {pickerResults.isSearching
-            ? pickerResults.totalMatches > 12
-              ? `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔（顯示前 12 檔）`
-              : `符合「${pickerQuery.trim()}」共 ${pickerResults.totalMatches} 檔`
-            : `熱門成交量快速挑選（前 ${pickerResults.items.length} 檔・共收錄 ${allEtfs.length} 檔）`}
-        </div>
-
-        {pickerResults.items.length === 0 ? (
-          <p className="compare-picker-empty">
-            找不到符合「{pickerQuery.trim()}」的台股 ETF，請嘗試其他代號或關鍵字。
-          </p>
-        ) : (
-          <div className="compare-chips-wrap">
-            {pickerResults.items.map((etf) => {
-              const active = activeTickers.includes(etf.ticker);
-              const disabled = !active && activeTickers.length >= 4;
-              return (
-                <button
-                  key={etf.ticker}
-                  type="button"
-                  className={`chip-btn tabular-nums ${active ? "active" : ""}`}
-                  disabled={disabled}
-                  onClick={() => handleToggleTicker(etf.ticker)}
-                >
-                  {active && <CheckIcon size={14} />}
-                  {etf.ticker} {etf.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </section>
 
       {error && <div className="error-banner">{error}</div>}
@@ -397,6 +410,24 @@ export function ComparePage({
         </div>
       ) : compareData ? (
         <>
+          <section className="compare-insights" aria-label="比較重點">
+            {([
+              ["lowest_expense", "最低費用率", "expense_ratio"],
+              ["highest_yield", "最高殖利率", "dividend_yield"],
+              ["highest_return", "最高近一年報酬", "annual_return_1y"],
+              ["lowest_volatility", "最低年化波動度", "volatility_1y"],
+            ] as const).map(([key, label, field]) => {
+              const leaders = compareData.etfs.filter(e => compareData.highlights[key].includes(e.ticker));
+              if (!leaders.length) return null;
+              return (
+                <div key={key}>
+                  {label}
+                  <strong>{key === "highest_return" ? formatSignedPct(leaders[0][field]) : formatPct(leaders[0][field])}</strong>
+                  <span>{leaders.map(e => e.ticker).join("、")}</span>
+                </div>
+              );
+            })}
+          </section>
           <CompareChart
             series={compareData.normalized_series}
             commonDates={compareData.common_dates}
@@ -405,11 +436,10 @@ export function ComparePage({
           <section aria-label="四大面向與量化數據對照表">
             <h2 className="section-heading">四大面向燈號與量化指標對照</h2>
             <p className="section-subcopy">
-              綠色高亮標示該單一量化指標表現較佳者（不同類型 ETF
-              訴求各異，本站不提供綜合總分）。
+              綠底標示組內各項最高或最低值。高殖利率不代表高總報酬，請搭配波動度與費用率一併評估。
             </p>
 
-            <div className="compare-table-wrap">
+            <div className="compare-table-wrap" role="region" aria-label="比較明細，可左右捲動" tabIndex={0}>
               <table className="compare-table">
                 <thead>
                   <tr>
@@ -444,6 +474,14 @@ export function ComparePage({
                     <th scope="row">配息頻率</th>
                     {compareData.etfs.map((etf) => (
                       <td key={etf.ticker}>{etf.dividend_frequency_label}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">報價來源 / 更新時間</th>
+                    {compareData.etfs.map(etf => (
+                      <td key={etf.ticker}>
+                        {etf.price_source_label}<br />{formatDateTime(etf.price_updated_at)}
+                      </td>
                     ))}
                   </tr>
                   <tr>
