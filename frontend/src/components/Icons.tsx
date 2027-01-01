@@ -4,26 +4,6 @@ type IconProps = SVGProps<SVGSVGElement> & {
   size?: number;
 };
 
-export function BrandMarkIcon({ size = 20, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      <path d="M3 17v3m5-7v7m5-5v5m5-9v9" strokeWidth={2.6} />
-      <path d="m2 11 6-5 5 3 8-7m-5 0h5v5" stroke="#96f1ff" strokeWidth={2} />
-    </svg>
-  );
-}
-
 export function HomeIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none"

@@ -1,150 +1,50 @@
 /* ============================================================
-   Primary Liquid Glass Cards & Panels
+   液態玻璃：材質與版面層
    ============================================================ */
 
-.etf-card,
-.filter-panel,
-.compare-selector-panel,
-.compare-table-wrap,
-.guide-card,
-.guide-concept-card,
-.guide-table-wrap,
-.guide-dimension-item,
-.hero-meta-box,
-.detail-quote-card,
-.dimension-card,
-.markdown-article,
-.analyst-note-box,
-.state-card,
-.sim-controls-card,
-.sim-summary-card,
-.wizard-card,
-.ai-result-card,
-.ai-portfolio-preview,
-.ai-detail-box,
-.ai-risk-box,
-.ai-etf-pick,
-.ai-tip-box,
-.pagination-bar {
+/* Floating capsule masthead */
+.site-header { top: 0.75rem; padding: 0.4rem 0.5rem 0.4rem 1.4rem; border-radius: 999px; }
+.brand-link { font-weight: 700; }
+.site-nav a { border-radius: 999px; }
+.site-nav a:hover { background: #ffffff80; color: var(--accent); }
+.site-nav a[aria-current] { background: #ffffffd1; color: var(--accent); box-shadow: 0 4px 14px #2a23501f, inset 0 1px 0 #fff; }
+
+@media (max-width: 720px) {
+  /* .app-shell outranks the panel rule: a blurred header would trap the fixed bottom nav */
+  .app-shell .site-header { position: static; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0.4rem 0; }
+  .site-nav { inset-inline: 0.75rem; bottom: calc(0.5rem + env(safe-area-inset-bottom)); padding: 0.3rem; border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: var(--glass-shadow); }
+  .site-nav a { border-radius: 999px; }
+}
+
+/* Glass panels */
+.etf-card, .filter-panel, .compare-selector-panel, .compare-table-wrap,
+.guide-card, .guide-table-wrap, .detail-quote-card, .dimension-card,
+.markdown-article, .analyst-note-box, .state-card, .sim-controls-card,
+.sim-summary-card, .wizard-card, .ai-result-card, .ai-portfolio-preview,
+.ai-detail-box, .ai-risk-box, .ai-etf-pick, .ai-tip-box, .pagination-bar,
+.dark-chart-panel, .quick-plan, .clean-card, .popular-grid, .site-header {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  border-radius: var(--radius-card);
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease,
-    background 0.28s ease,
-    border-color 0.28s ease;
 }
 
-.filter-panel,
-.compare-selector-panel,
-.compare-table-wrap,
-.guide-table-wrap,
-.sim-controls-card,
-.wizard-card,
-.ai-result-card,
-.markdown-article {
-  border-radius: var(--radius-panel);
-}
+.etf-card, .filter-panel, .compare-selector-panel, .compare-table-wrap,
+.guide-card, .guide-table-wrap, .detail-quote-card, .dimension-card,
+.markdown-article, .analyst-note-box, .state-card, .sim-controls-card,
+.sim-summary-card, .wizard-card, .ai-result-card, .ai-portfolio-preview,
+.ai-detail-box, .ai-risk-box, .ai-etf-pick, .ai-tip-box, .pagination-bar,
+.dark-chart-panel, .clean-card, .popular-grid { border-radius: var(--radius-card); }
 
-.etf-card:hover,
-.clean-card:hover,
-.guide-card:hover,
-.guide-concept-card:hover,
-.guide-dimension-item:hover,
-.dimension-card:hover,
-.sim-summary-card:hover,
-.ai-etf-pick:hover {
-  transform: translateY(-2px);
-  background: var(--glass-bg-elevated);
-  border-color: rgba(255, 255, 255, 0.92);
-  box-shadow: var(--glass-shadow-hover);
-}
+.etf-card { transition: box-shadow 0.2s; }
+.etf-card:hover { box-shadow: var(--glass-shadow-hover); }
+.etf-card.etf-card--selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dark-chart-title { font-weight: 700; }
 
-.etf-card.etf-card--selected {
-  border-color: rgba(10, 111, 232, 0.45);
-  box-shadow:
-    0 12px 32px rgba(10, 111, 232, 0.14),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    0 0 0 2px rgba(10, 111, 232, 0.16);
-}
-
-/* Inner Sub-Surfaces (Keep Hierarchy Light, Never Heavy Nested Boxes) */
-.ai-turn--assistant,
-.ai-turn--user,
-.ai-notice-bar,
-.etf-metric-cell,
-.detail-metric-item {
-  background: var(--glass-bg-subtle);
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
-}
-
-.ai-turn--user {
-  background: linear-gradient(
-    145deg,
-    rgba(10, 111, 232, 0.12) 0%,
-    rgba(10, 111, 232, 0.06) 100%
-  );
-  border-color: rgba(10, 111, 232, 0.24);
-}
-
-/* Editorial Hero & Dividers */
-.editorial-hero,
-.page-header-clean {
-  border-bottom-color: rgba(15, 23, 42, 0.08);
-}
-
-/* ============================================================
-   Smoked Obsidian Liquid Glass (Chart Showcase Panel)
-   ============================================================ */
-
-.dark-chart-panel {
-  background: linear-gradient(
-    155deg,
-    rgba(14, 24, 44, 0.84) 0%,
-    rgba(10, 18, 34, 0.76) 55%,
-    rgba(18, 32, 56, 0.82) 100%
-  );
-  backdrop-filter: var(--glass-blur-heavy);
-  -webkit-backdrop-filter: var(--glass-blur-heavy);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-float);
-}
-
-.dark-chart-notice {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-}
-
-/* ============================================================
-   Tactile Liquid Glass Buttons, Pills & Tabs
-   ============================================================ */
-
-.btn {
-  border-radius: var(--radius-btn);
-  font-weight: 500;
-  transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.22s ease,
-    background 0.22s ease,
-    border-color 0.22s ease,
-    color 0.22s ease;
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.btn-primary {
-  background-image: linear-gradient(#ffffff0c, transparent);
-  box-shadow: 0 5px 12px #1756ce21;
-}
+.ai-turn--assistant, .ai-turn--user, .ai-notice-bar,
+.etf-metric-cell, .detail-metric-item { background: var(--bg-card-subtle); }
+.ai-turn--user { background: var(--accent-soft); }
 
 .btn-secondary:hover:not(:disabled),
 .compare-toggle-btn:hover:not(:disabled),
@@ -154,76 +54,116 @@
   background: var(--accent-soft);
 }
 
-.sim-mode-pill,
-.planner-primary-tab {
-  border-radius: var(--radius-btn);
-}
-
-.sim-mode-pill.active,
-.planner-primary-tab.active {
+.sim-mode-pill.active, .planner-primary-tab.active {
   background: var(--accent-soft);
   color: var(--accent-hover);
   box-shadow: none;
 }
 
-/* ============================================================
-   Inputs, Selects & Form Controls
-   ============================================================ */
-
-.search-input,
-.filter-select,
-input[type="text"],
-input[type="number"],
-input[type="search"],
-select,
-textarea {
+.search-input, .filter-select, select, textarea,
+input[type="text"], input[type="number"], input[type="search"] {
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-btn);
   color: var(--ink-primary);
-  box-shadow:
-    inset 0 1.5px 3px rgba(15, 35, 66, 0.05),
-    0 1px 0 rgba(255, 255, 255, 0.8);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.search-input:focus,
-.filter-select:focus,
-input[type="text"]:focus,
-input[type="number"]:focus,
-input[type="search"]:focus,
-select:focus,
-textarea:focus {
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(10, 111, 232, 0.55);
-  box-shadow:
-    0 0 0 3.5px rgba(10, 111, 232, 0.15),
-    inset 0 1px 2px rgba(15, 35, 66, 0.04);
+.horizon-row--active td, .horizon-row--active th { background: var(--accent-soft); }
+
+/* Tinted dark glass */
+.guide-cta-banner {
+  --dark-panel-text: #ffffff;
+  --dark-panel-muted: #c3cbe0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ink-primary) 88%, transparent), color-mix(in srgb, var(--accent) 82%, transparent));
+  box-shadow: 0 16px 40px #2a235033, inset 0 1px 0 #ffffff4d;
+}
+.floating-compare-bar { background: color-mix(in srgb, var(--ink-primary) 86%, transparent); backdrop-filter: var(--glass-blur); }
+
+/* Landing hero: title left, introduction right, shared baseline */
+.landing-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding-block: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.landing-title { font-size: clamp(2.1rem, 6vw, 4rem); font-weight: 700; line-height: 1.15; }
+.landing-lead { max-width: 24em; margin: 0 0 1rem; line-height: 1.75; color: var(--ink-secondary); }
+
+/* Signature: the passbook */
+.quick-plan { padding: 0; gap: 0; overflow: hidden; border-radius: var(--radius-panel); }
+.quick-inputs { padding: clamp(1rem, 2.5vw, 2rem); border-right: 1px dashed var(--border-strong); }
+.quick-result { background: none; border-radius: 0; padding: clamp(1rem, 2.5vw, 2rem); }
+
+.passbook {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--ink-primary);
+  background: var(--glass-bg-subtle);
+  font-size: 0.92rem;
+}
+.passbook caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.passbook th, .passbook td {
+  padding: 0.55rem clamp(0.4rem, 2.5vw, 2rem);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: right;
+  white-space: nowrap;
+}
+.passbook th:first-child { text-align: left; }
+.passbook thead th { color: var(--ink-muted); font-weight: 500; font-size: 0.82rem; }
+.passbook tbody th { font-weight: 500; }
+.passbook tbody tr:last-child { font-weight: 700; }
+.passbook tbody tr:last-child td:last-child span { background: linear-gradient(transparent 45%, var(--highlight) 45%); }
+
+.quick-next { padding: 1rem clamp(1rem, 2.5vw, 2rem); border-top: 0; }
+
+/* Ledger entries replace boxed cards for reading content */
+.clean-section-title { font-size: 1.5rem; }
+.ledger-list { gap: 1rem; }
+.ledger-list .clean-card:hover { box-shadow: var(--glass-shadow-hover); }
+.ledger-list .clean-card { padding: 1.25rem 1.35rem; }
+
+/* Popular ranking as statement rows */
+.popular-grid { grid-template-columns: 1fr; gap: 0; overflow: hidden; }
+.popular-card {
+  background: none;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.9rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+}
+.popular-card + .popular-card { border-top: 1px solid var(--border-subtle); }
+.popular-card:hover { background: var(--accent-soft); }
+.popular-name { margin: 0; }
+.popular-name span:first-child { padding: 0; min-width: 1.5rem; background: none; font-size: 1.4rem; }
+.popular-name span:last-child { display: none; }
+.popular-quote strong { font-size: 1.15rem; }
+
+@media (max-width: 900px) {
+  .quick-inputs { border-right: 0; border-bottom: 1px dashed var(--border-strong); }
+  .popular-card { grid-template-columns: 1fr auto; }
+  .popular-card small { text-align: right; }
 }
 
-/* ============================================================
-   Tables & Traffic Light Badges
-   ============================================================ */
-
-.compare-table thead th,
-.guide-compare-table thead th,
-.table-section-divider td {
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom-color: rgba(15, 23, 42, 0.08);
+@media (max-width: 600px) {
+  .passbook { font-size: 0.8rem; }
+  /* principal is recoverable from balance minus gain; keep the table readable */
+  .passbook th:nth-child(2), .passbook td:nth-child(2) { display: none; }
 }
 
-.compare-table td,
-.compare-table th,
-.guide-compare-table td,
-.guide-compare-table th {
-  border-bottom-color: rgba(15, 23, 42, 0.07);
+/* Solid surfaces where glass is unsupported or unwanted */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-bg: #fff; --glass-bg-elevated: #fff; --glass-bg-subtle: var(--bg-card-subtle); --glass-blur: none; --glass-blur-heavy: none; }
 }
-
-.horizon-row--active td,
-.horizon-row--active th {
-  background: rgba(10, 111, 232, 0.09);
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: #fffffff2; --glass-bg-elevated: #fff; }
 }
 
 @media (prefers-reduced-motion: reduce) {

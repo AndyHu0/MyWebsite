@@ -10,6 +10,7 @@ import {
   Tooltip,
 } from "chart.js";
 import type { NormalizedSeries } from "../types/etf";
+import { CHART } from "../utils/chartTheme";
 
 Chart.register(
   LineController,
@@ -21,7 +22,7 @@ Chart.register(
   Legend
 );
 
-const SERIES_PALETTE = ["#76b5ff", "#59e6cc", "#ffca70", "#d5b0ff"];
+const SERIES_PALETTE = CHART.series;
 
 type CompareRange = "3m" | "1y" | "3y";
 
@@ -131,7 +132,7 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
             position: "top",
             align: "start",
             labels: {
-              color: "#FAF9F5",
+              color: CHART.ink,
               usePointStyle: true,
               pointStyle: "circle",
               boxWidth: 8,
@@ -142,10 +143,7 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
             },
           },
           tooltip: {
-            backgroundColor: "#23211E",
-            titleColor: "#FAF9F5",
-            bodyColor: "#E6DFD3",
-            borderColor: "#3D3A34",
+            ...CHART.tooltip,
             borderWidth: 1,
             padding: 10,
             callbacks: {
@@ -163,10 +161,10 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
         scales: {
           x: {
             grid: {
-              color: "#2E2C28",
+              color: CHART.grid,
             },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               maxTicksLimit: 7,
               font: {
                 size: 11,
@@ -176,11 +174,11 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
           y: {
             grid: {
               color(ctxScale) {
-                return ctxScale.tick?.value === 0 ? "#57524A" : "#2E2C28";
+                return ctxScale.tick?.value === 0 ? CHART.zero : CHART.grid;
               },
             },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               font: {
                 size: 11,
               },
