@@ -158,11 +158,6 @@ input[type="text"], input[type="number"], input[type="search"] {
   .passbook th:nth-child(2), .passbook td:nth-child(2) { display: none; }
 }
 
-@media (max-width: 359px) {
-  .passbook { font-size: 0.75rem; }
-  .passbook th, .passbook td { padding-inline: 0.25rem; }
-}
-
 /* Solid surfaces where glass is unsupported or unwanted */
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-bg: #fff; --glass-bg-elevated: #fff; --glass-bg-subtle: var(--bg-card-subtle); --glass-blur: none; --glass-blur-heavy: none; }
