@@ -1,0 +1,178 @@
+/* ============================================================
+   存摺帳本：版面與元件層
+   ============================================================ */
+
+/* Masthead */
+.site-header {
+  top: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0 max(var(--gutter), (100% - 1152px) / 2);
+  min-height: 64px;
+  background: var(--bg-surface);
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+}
+
+.brand-link { font-family: var(--font-serif); font-weight: 900; }
+.brand-mark { background: var(--ink-primary); border-radius: var(--radius-btn); box-shadow: none; }
+
+@media (min-width: 721px) {
+  .site-nav { align-self: stretch; align-items: stretch; }
+  .site-nav a { border-radius: 0; border-block: 3px solid transparent; }
+  .site-nav a:hover { background: var(--bg-card-subtle); }
+  .site-nav a[aria-current] { background: none; color: var(--accent); border-bottom-color: var(--accent); }
+}
+
+@media (max-width: 720px) {
+  .site-header { background: none; border: 0; padding: 0.9rem var(--gutter); }
+  .site-nav { border-top: 1px solid var(--border-strong); }
+}
+
+/* Flat panels */
+.etf-card, .filter-panel, .compare-selector-panel, .compare-table-wrap,
+.guide-card, .guide-table-wrap, .detail-quote-card, .dimension-card,
+.markdown-article, .analyst-note-box, .state-card, .sim-controls-card,
+.sim-summary-card, .wizard-card, .ai-result-card, .ai-portfolio-preview,
+.ai-detail-box, .ai-risk-box, .ai-etf-pick, .ai-tip-box, .pagination-bar,
+.dark-chart-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+.etf-card { transition: border-color 0.15s; }
+.etf-card:hover { transform: none; border-color: var(--border-strong); }
+.etf-card.etf-card--selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dark-chart-panel { border-top: 3px solid var(--ink-primary); }
+.dark-chart-title { font-weight: 700; }
+
+.ai-turn--assistant, .ai-turn--user, .ai-notice-bar,
+.etf-metric-cell, .detail-metric-item { background: var(--bg-card-subtle); }
+.ai-turn--user { background: var(--accent-soft); }
+
+.btn-secondary:hover:not(:disabled),
+.compare-toggle-btn:hover:not(:disabled),
+.guide-ticker-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sim-mode-pill.active, .planner-primary-tab.active {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: none;
+}
+
+.search-input, .filter-select, select, textarea,
+input[type="text"], input[type="number"], input[type="search"] {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  color: var(--ink-primary);
+}
+
+.horizon-row--active td, .horizon-row--active th { background: var(--accent-soft); }
+
+/* Inverted ink blocks */
+.guide-cta-banner {
+  --dark-panel-text: #ffffff;
+  --dark-panel-muted: #c3cbe0;
+  background: var(--ink-primary);
+}
+.floating-compare-bar { background: var(--ink-primary); }
+
+/* Landing hero: title left, introduction right, shared baseline */
+.landing-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding-block: 0.5rem 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 3px double var(--ink-primary);
+}
+.landing-title { font-size: clamp(2.1rem, 6vw, 4rem); font-weight: 900; line-height: 1.15; }
+.landing-lead { max-width: 24em; margin: 0 0 1rem; line-height: 1.75; color: var(--ink-secondary); }
+
+/* Signature: the passbook */
+.quick-plan { padding: 0; gap: 0; overflow: hidden; border-color: var(--border-strong); }
+.quick-inputs { padding: clamp(1rem, 2.5vw, 2rem); border-right: 1px dashed var(--border-strong); }
+.quick-result { background: none; border-radius: 0; padding: clamp(1rem, 2.5vw, 2rem); }
+
+.passbook {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--ink-primary);
+  background: var(--bg-card-subtle);
+  font-size: 0.92rem;
+}
+.passbook caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.passbook th, .passbook td {
+  padding: 0.55rem clamp(0.4rem, 2.5vw, 2rem);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: right;
+  white-space: nowrap;
+}
+.passbook th:first-child { text-align: left; }
+.passbook thead th { color: var(--ink-muted); font-weight: 500; font-size: 0.82rem; }
+.passbook tbody th { font-weight: 500; }
+.passbook tbody tr:last-child { font-weight: 700; }
+.passbook tbody tr:last-child td:last-child span { background: linear-gradient(transparent 45%, var(--highlight) 45%); }
+
+.quick-next { padding: 1rem clamp(1rem, 2.5vw, 2rem); border-top: 0; }
+
+/* Ledger entries replace boxed cards for reading content */
+.clean-section-title { font-size: 1.5rem; }
+.ledger-list { gap: 0 2rem; border-top: 2px solid var(--ink-primary); }
+.ledger-list .clean-card {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  padding: 1.1rem 0;
+}
+
+/* Popular ranking as statement rows */
+.popular-grid { grid-template-columns: 1fr; gap: 0; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-card); }
+.popular-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.9rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+}
+.popular-card + .popular-card { border-top: 1px solid var(--border-subtle); }
+.popular-card:hover { background: var(--accent-soft); }
+.popular-name { margin: 0; }
+.popular-name span:first-child { padding: 0; min-width: 1.5rem; background: none; font-family: var(--font-serif); font-size: 1.4rem; }
+.popular-name span:last-child { display: none; }
+.popular-quote strong { font-size: 1.15rem; }
+
+@media (max-width: 900px) {
+  .quick-inputs { border-right: 0; border-bottom: 1px dashed var(--border-strong); }
+  .popular-card { grid-template-columns: 1fr auto; }
+  .popular-card small { text-align: right; }
+}
+
+@media (max-width: 600px) {
+  .passbook { font-size: 0.8rem; }
+  /* principal is recoverable from balance minus gain; keep the table readable */
+  .passbook th:nth-child(2), .passbook td:nth-child(2) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

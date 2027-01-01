@@ -4,6 +4,7 @@ import {
   CategoryScale, Chart, Filler, Legend, LinearScale,
   LineController, LineElement, PointElement, Tooltip,
 } from "chart.js";
+import { CHART } from "../utils/chartTheme";
 import { FUTURE_YEAR_OPTIONS, monthlyProjection } from "../utils/compound";
 import { formatCompactTwd, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
 
@@ -24,6 +25,7 @@ export function QuickPlan() {
   const points = useMemo(() => monthlyProjection(monthly, years, rate), [monthly, years, rate]);
   const end = points[points.length - 1];
   const gain = end.balance - end.principal;
+  const statementYears = [...(years === 1 ? [0.5] : [1, 3, 5, 10].filter(n => n < years)), years];
 
   useEffect(() => {
     if (!canvas.current) return;
@@ -34,11 +36,11 @@ export function QuickPlan() {
         datasets: [
           {
             label: "累計本金", data: [],
-            borderColor: "#52728b", borderWidth: 2, borderDash: [5, 5],
+            borderColor: CHART.principal, borderWidth: 2, borderDash: [5, 5],
           },
           {
             label: "預估資產", data: [],
-            borderColor: "#1756ce", backgroundColor: "#377dff1c", borderWidth: 3, fill: true,
+            borderColor: CHART.accent, backgroundColor: CHART.accentFill, borderWidth: 3, fill: true,
           },
         ],
       },
@@ -59,7 +61,7 @@ export function QuickPlan() {
           x: {
             grid: { display: false },
             ticks: {
-              maxRotation: 0, color: "#52657e", autoSkip: false,
+              maxRotation: 0, color: CHART.muted, autoSkip: false,
               callback(_, i) {
                 const intervals = this.chart.width < 420 ? 2 : 4;
                 const step = (this.getLabels().length - 1) / intervals;
@@ -68,8 +70,8 @@ export function QuickPlan() {
             },
           },
           y: {
-            beginAtZero: true, border: { display: false }, grid: { color: "#dce5f1" },
-            ticks: { maxTicksLimit: 5, color: "#52657e", callback: n => formatCompactTwd(Number(n)) },
+            beginAtZero: true, border: { display: false }, grid: { color: CHART.grid },
+            ticks: { maxTicksLimit: 5, color: CHART.muted, callback: n => formatCompactTwd(Number(n)) },
           },
         },
       },
@@ -127,6 +129,27 @@ export function QuickPlan() {
           </div>
           <div className="quick-legend"><span>預估資產</span><span>累計本金</span></div>
         </div>
+
+        <table className="passbook">
+          <caption>試算明細</caption>
+          <thead>
+            <tr><th scope="col">期間</th><th scope="col">累計本金</th><th scope="col">預估損益</th><th scope="col">預估資產</th></tr>
+          </thead>
+          <tbody>
+            {statementYears.map(n => {
+              const row = points[n * 12];
+              const diff = row.balance - row.principal;
+              return (
+                <tr key={n}>
+                  <th scope="row">{period(n * 12)}</th>
+                  <td>{formatTwd(row.principal)}</td>
+                  <td className={getTaiwanTrendClass(diff)}>{formatSignedTwd(diff)}</td>
+                  <td><span>{formatTwd(row.balance)}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
 
         <div className="quick-next">
           <p>帶入金額、年限與報酬率，接著可調整各檔配置，或切換為自動估算。</p>

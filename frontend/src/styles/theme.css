@@ -1,63 +1,65 @@
+/* 存摺帳本：冷白紙面、藍墨、細格線。紅漲綠跌保留給數字。 */
 :root {
   --gutter: clamp(1rem, 4vw, 3rem);
   --nav-space: 0rem;
-  --bg-paper: #f4f8fd;
-  --bg-surface: #ffffffbf;
-  --bg-card: #fffffff2;
-  --bg-card-subtle: #f2f6fc;
-  --border-subtle: #dce5f1;
-  --border-strong: #becde1;
+  --bg-paper: #eef1f1;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-subtle: #f5f7f8;
+  --border-subtle: #d8dfe2;
+  --border-strong: #b7c3ca;
 
-  --glass-bg: linear-gradient(125deg, #ffffffed, #ffffffbd);
-  --glass-bg-elevated: linear-gradient(125deg, #fffffffa, #f9fcfff0);
-  --glass-bg-subtle: #f1f6fc;
-  --glass-blur: blur(18px) saturate(135%);
-  --glass-blur-heavy: blur(24px) saturate(145%);
-  --glass-border: #ffffffed;
-  --glass-shadow: 0 6px 22px #2046780b, 0 1px 3px #2046780c;
-  --glass-shadow-hover: 0 10px 30px #20467817, 0 1px 4px #2046780c;
+  /* Flat surfaces (token names kept: page stylesheets consume them) */
+  --glass-bg: #ffffff;
+  --glass-bg-elevated: #ffffff;
+  --glass-bg-subtle: #f5f7f8;
+  --glass-blur: none;
+  --glass-blur-heavy: none;
+  --glass-border: var(--border-subtle);
+  --glass-shadow: none;
+  --glass-shadow-hover: none;
 
-  --ink-primary: #102444;
-  --ink-secondary: #384f6b;
-  --ink-muted: #52657e;
-  --accent: #1756ce;
-  --accent-hover: #103f9f;
-  --accent-soft: #e3eeff;
+  --ink-primary: #162447;
+  --ink-secondary: #3c4a66;
+  --ink-muted: #586580;
+  --accent: #2a43a8;
+  --accent-hover: #1b2d78;
+  --accent-soft: #e6eaf8;
+  --highlight: #ffe29a;
 
-  /* Smoked Obsidian Liquid Glass Panel (Charts) */
-  --dark-panel-bg: #11284a;
-  --dark-panel-surface: rgba(255, 255, 255, 0.08);
-  --dark-panel-text: #f4f8fc;
-  --dark-panel-muted: #a6b7ce;
-  --dark-panel-grid: rgba(186, 211, 240, 0.14);
+  /* Chart panel surface */
+  --dark-panel-bg: #ffffff;
+  --dark-panel-surface: #f5f7f8;
+  --dark-panel-text: #162447;
+  --dark-panel-muted: #586580;
+  --dark-panel-grid: #d8dfe2;
 
-  /* 3-Tier Traffic Light Badges (Translucent Glass Pills) */
+  /* 3-tier badges */
   --badge-good-text: #135c3e;
-  --badge-good-bg: rgba(22, 163, 106, 0.14);
+  --badge-good-bg: #e0f1e9;
   --badge-good-dot: #169c65;
 
-  --badge-moderate-text: #844d00;
-  --badge-moderate-bg: rgba(234, 152, 16, 0.16);
-  --badge-moderate-dot: #d08707;
+  --badge-moderate-text: #7a4700;
+  --badge-moderate-bg: #fbeed3;
+  --badge-moderate-dot: #c98206;
 
   --badge-caution-text: #9f2525;
-  --badge-caution-bg: rgba(220, 53, 53, 0.14);
+  --badge-caution-bg: #f9e2e2;
   --badge-caution-dot: #cf3434;
 
-  /* Taiwan Stock Market Convention: Red = Up, Green = Down */
-  --tw-up: #c82829;
-  --tw-down: #147a4f;
+  /* Taiwan market convention: red = up, green = down */
+  --tw-up: #c2272d;
+  --tw-down: #137a4f;
   --tw-flat: #4b5c75;
 
-  /* Typography */
-  --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
 
-  /* Fluid Radii & Shadows */
-  --radius-btn: 12px;
-  --radius-card: 18px;
-  --radius-panel: 22px;
-  --shadow-card: var(--glass-shadow);
-  --shadow-float: 0 10px 30px #10244433;
+  --radius-btn: 6px;
+  --radius-card: 8px;
+  --radius-panel: 10px;
+  --shadow-card: none;
+  --shadow-float: 0 8px 24px #16244733;
 }
 
 html {
@@ -101,20 +103,20 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse at 80% 0%, #dbe9ff 0, transparent 54%),
-    radial-gradient(ellipse at 0 18%, #ddf5fa 0, transparent 42%),
-    var(--bg-paper);
-  background-attachment: fixed;
+  background: var(--bg-paper);
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2 {
+  font-family: var(--font-serif);
 }
 
 h1,
 h2,
 h3 {
   font-weight: 700;
-  letter-spacing: -0.02em;
   color: var(--ink-primary);
   margin: 0;
 }

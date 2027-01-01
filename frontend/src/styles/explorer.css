@@ -377,7 +377,7 @@
 
 .demo-history {
   margin: 0.4rem 0;
-  color: #ffe1a9;
+  color: var(--badge-moderate-text);
   font-size: 0.9rem;
 }
 
