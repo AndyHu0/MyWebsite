@@ -6,7 +6,7 @@ import {
 } from "chart.js";
 import { CHART } from "../utils/chartTheme";
 import { FUTURE_YEAR_OPTIONS, monthlyProjection } from "../utils/compound";
-import { formatCompactTwd, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
+import { formatCompactTwd, formatSignedPct, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
 
 Chart.register(CategoryScale, Filler, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -25,6 +25,8 @@ export function QuickPlan() {
   const points = useMemo(() => monthlyProjection(monthly, years, rate), [monthly, years, rate]);
   const end = points[points.length - 1];
   const gain = end.balance - end.principal;
+  // Total growth over the principal put in, not an annualised rate.
+  const growthPct = (diff: number, principal: number) => formatSignedPct((diff / principal) * 100);
   const statementYears = [...(years === 1 ? [0.5] : [1, 3, 5, 10].filter(n => n < years)), years];
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function QuickPlan() {
               ))}
             </div>
           </fieldset>
-          <p>假設每月初投入，報酬再投入，採費後報酬率，未計交易成本與個人稅負。把報酬率調到負值，觀察資產低於本金的情況。</p>
+          <p>假設每月初投入，報酬再投入，採費後報酬率，未計交易成本與個人稅負。成長率是損益除以累計本金，不是年化報酬率。把報酬率調到負值，觀察資產低於本金的情況。</p>
         </div>
 
         <div className="quick-result">
@@ -123,6 +125,7 @@ export function QuickPlan() {
             <div>{years} 年後預估資產<strong>{formatTwd(end.balance)}</strong></div>
             <div>累計本金<strong>{formatTwd(end.principal)}</strong></div>
             <div>預估損益<strong className={getTaiwanTrendClass(gain)}>{formatSignedTwd(gain)}</strong></div>
+            <div>累積成長率<strong className={getTaiwanTrendClass(gain)}>{growthPct(gain, end.principal)}</strong></div>
           </div>
           <div className="quick-chart">
             <canvas ref={canvas} role="img" aria-label={`每月投入 ${formatTwd(monthly)}，年化報酬率 ${rate}%，${years} 年後本金 ${formatTwd(end.principal)}，預估資產 ${formatTwd(end.balance)}`} />
@@ -133,7 +136,7 @@ export function QuickPlan() {
         <table className="passbook">
           <caption>試算明細</caption>
           <thead>
-            <tr><th scope="col">期間</th><th scope="col">累計本金</th><th scope="col">預估損益</th><th scope="col">預估資產</th></tr>
+            <tr><th scope="col">期間</th><th scope="col">累計本金</th><th scope="col">預估損益</th><th scope="col">成長率</th><th scope="col">預估資產</th></tr>
           </thead>
           <tbody>
             {statementYears.map(n => {
@@ -144,6 +147,7 @@ export function QuickPlan() {
                   <th scope="row">{period(n * 12)}</th>
                   <td>{formatTwd(row.principal)}</td>
                   <td className={getTaiwanTrendClass(diff)}>{formatSignedTwd(diff)}</td>
+                  <td className={getTaiwanTrendClass(diff)}>{growthPct(diff, row.principal)}</td>
                   <td><span>{formatTwd(row.balance)}</span></td>
                 </tr>
               );
