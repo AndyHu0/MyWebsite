@@ -39,20 +39,8 @@
 }
 
 .brand-link {
-  gap: 0.7rem;
   font-size: 1.2rem;
   font-weight: 700;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 39px;
-  height: 39px;
-  color: white;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #2488f7, #2044c4);
-  box-shadow: 0 4px 10px #154fbd26, inset 0 1px 2px #ffffff6b;
 }
 
 .site-nav a {
