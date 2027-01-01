@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchEtfs } from "../api/etfApi";
-import { BookOpenIcon, CalculatorIcon, ChartIcon, SlidersIcon, SparklesIcon } from "../components/Icons";
+import { SlidersIcon, SparklesIcon } from "../components/Icons";
 import { QuickPlan } from "../components/QuickPlan";
 import { formatDateTime, formatPrice, formatSignedPct, formatVolume, getTaiwanTrendClass } from "../utils/format";
 import "../styles/guide.css";
@@ -10,21 +10,18 @@ import type { EtfCategory, EtfItem } from "../types/etf";
 const BASICS = [
   {
     title: "什麼是 ETF？",
-    Icon: BookOpenIcon,
     body: "ETF 是在交易所買賣的基金。一筆交易就可以持有一籃子股票或債券，但仍會隨市場漲跌。",
     question: "買兩檔就能分散風險嗎？",
     answer: "先比較追蹤指數和前十大持股。兩檔基金如果都集中在同一批公司，分散效果可能有限。",
   },
   {
     title: "小額也能開始",
-    Icon: CalculatorIcon,
     body: "不必一次買一整張。可以用零股或定期定額分批投入，最低金額和手續費依券商規定。",
     question: "怎麼抓每月預算？",
     answer: "從每月收入扣掉生活費、還款和緊急預備金，再用剩下能長期投入的金額試算。定期投入仍可能虧損。",
   },
   {
     title: "看懂成本與總報酬",
-    Icon: ChartIcon,
     body: "配息來自基金資產。比較績效時，把價格變動和配息一起算，也要留意長期內扣費用。",
     question: "有配息也可能虧錢嗎？",
     answer: "假設以 100 元買入，領了 5 元配息後市價剩 90 元，合計只有 95 元。未計稅費，總報酬率為 −5%。",
@@ -103,16 +100,11 @@ export function GuidePage() {
   return (
     <div className="guide-page">
       <section className="landing-hero">
-        <div className="landing-kicker"><BookOpenIcon size={17} /> 2 分鐘入門</div>
-        <h1 className="landing-title">輕鬆看懂<span>台股 ETF</span></h1>
+        <h1 className="landing-title">輕鬆看懂台股 ETF</h1>
         <p className="landing-lead">
           用每月預算試算複利，認識常見的 ETF 類型，練習比較報酬、成本與風險。
         </p>
         <div className="landing-actions">
-          <a href="#quick-plan" className="btn btn-primary btn-lg">
-            <CalculatorIcon size={17} />
-            試算每月投入
-          </a>
           <Link to="/etfs" className="btn btn-secondary btn-lg">
             <SlidersIcon size={17} />
             探索 ETF
@@ -124,10 +116,9 @@ export function GuidePage() {
 
       <section className="clean-section" aria-label="ETF 核心觀念">
         <h2 className="clean-section-title">三個必懂基礎觀念</h2>
-        <div className="basics-grid">
+        <div className="basics-grid ledger-list">
           {BASICS.map((item) => (
             <article key={item.title} className="clean-card">
-              <span className="concept-icon"><item.Icon size={23} /></span>
               <h3>{item.title}</h3>
               <p>{item.body}</p>
               <details>
@@ -141,7 +132,7 @@ export function GuidePage() {
 
       <section className="clean-section" aria-label="台股四大 ETF 類型">
         <h2 className="clean-section-title">台股四大常見類型</h2>
-        <div className="category-clean-grid">
+        <div className="category-clean-grid ledger-list">
           {CATEGORIES.map((cat) => {
             const examples = examplesByCategory[cat.key];
             return (
@@ -188,7 +179,7 @@ export function GuidePage() {
           {popular.map((etf, index) => (
             <Link key={etf.ticker} to={`/etf/${encodeURIComponent(etf.ticker)}`} className="popular-card">
               <div className="popular-name">
-                <span>0{index + 1}</span>
+                <span>{index + 1}</span>
                 <strong>{etf.ticker} {etf.name}</strong>
                 <span aria-hidden="true">→</span>
               </div>

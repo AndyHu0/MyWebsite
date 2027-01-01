@@ -13,6 +13,7 @@ import {
 import type { PricePoint } from "../types/etf";
 import { InfoIcon } from "./Icons";
 import { formatPrice, formatSignedPct } from "../utils/format";
+import { CHART } from "../utils/chartTheme";
 
 Chart.register(
   LineController,
@@ -117,8 +118,8 @@ export function PriceChart({
     }
 
     const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-    gradient.addColorStop(0, "rgba(204, 120, 92, 0.28)");
-    gradient.addColorStop(1, "rgba(204, 120, 92, 0.0)");
+    gradient.addColorStop(0, CHART.accentFill);
+    gradient.addColorStop(1, CHART.accentFade);
 
     const chart = new Chart(ctx, {
       type: "line",
@@ -128,15 +129,15 @@ export function PriceChart({
           {
             label: `${ticker} 收盤價 (TWD)`,
             data: visibleHistory.map((p) => p.close),
-            borderColor: "#CC785C",
+            borderColor: CHART.accent,
             backgroundColor: gradient,
             borderWidth: 2.2,
             fill: true,
             tension: 0.16,
             pointRadius: 0,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: "#FAF9F5",
-            pointHoverBorderColor: "#CC785C",
+            pointHoverBackgroundColor: "#ffffff",
+            pointHoverBorderColor: CHART.accent,
             pointHoverBorderWidth: 2,
           },
         ],
@@ -153,10 +154,7 @@ export function PriceChart({
             display: false,
           },
           tooltip: {
-            backgroundColor: "#23211E",
-            titleColor: "#FAF9F5",
-            bodyColor: "#E6DFD3",
-            borderColor: "#3D3A34",
+            ...CHART.tooltip,
             borderWidth: 1,
             padding: 10,
             callbacks: {
@@ -173,10 +171,10 @@ export function PriceChart({
         scales: {
           x: {
             grid: {
-              color: "#2E2C28",
+              color: CHART.grid,
             },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               maxTicksLimit: 7,
               font: {
                 size: 11,
@@ -185,10 +183,10 @@ export function PriceChart({
           },
           y: {
             grid: {
-              color: "#2E2C28",
+              color: CHART.grid,
             },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               font: {
                 size: 11,
               },

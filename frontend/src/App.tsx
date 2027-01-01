@@ -10,7 +10,6 @@ import {
 import {
   HomeIcon,
   ProfileIcon,
-  BrandMarkIcon,
   ExternalLinkIcon,
   SlidersIcon,
   SparklesIcon,
@@ -60,7 +59,6 @@ function SiteHeader({ compareCount }: { compareCount: number }) {
   return (
     <header className="site-header">
       <Link to="/" className="brand-link">
-        <span className="brand-mark"><BrandMarkIcon size={26} /></span>
         台股 ETF 指南
       </Link>
       <nav className="site-nav" aria-label="主導覽列">

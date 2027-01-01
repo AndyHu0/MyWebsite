@@ -14,6 +14,7 @@ import {
 import { ETF_COLORS } from "../utils/portfolio";
 import type { SimulationResponse } from "../types/etf";
 import { formatCompactTwd, formatTwd } from "../utils/format";
+import { CHART } from "../utils/chartTheme";
 
 Chart.register(
   LineController,
@@ -56,8 +57,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         datasets.push({
           label: "整體配置（基準）",
           data: combPts.map((p) => p.base_value),
-          borderColor: "#FAF9F5",
-          backgroundColor: "#FAF9F5",
+          borderColor: CHART.ink,
+          backgroundColor: CHART.ink,
           borderWidth: 2.8,
           tension: 0.2,
           pointRadius: 0,
@@ -70,8 +71,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         datasets.push({
           label: "壓力情境（跌 " + data.params.shock_pct + "%）",
           data: points.map(p => p.stressed_value),
-          borderColor: "#ffc266",
-          backgroundColor: "#ffc266",
+          borderColor: CHART.stress,
+          backgroundColor: CHART.stress,
           borderDash: [6, 4],
           borderWidth: 2.6,
           tension: 0,
@@ -100,8 +101,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         datasets.push({
           label: `${single.ticker} 樂觀預估`,
           data: single.points.map((p) => p.optimistic_value),
-          borderColor: "rgba(217, 168, 91, 0.72)",
-          backgroundColor: "rgba(217, 168, 91, 0.08)",
+          borderColor: "rgba(180, 99, 10, 0.72)",
+          backgroundColor: "rgba(180, 99, 10, 0.08)",
           borderWidth: 1.5,
           borderDash: [4, 4],
           tension: 0.2,
@@ -111,8 +112,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         datasets.push({
           label: `${single.ticker} 保守預估`,
           data: single.points.map((p) => p.conservative_value),
-          borderColor: "rgba(127, 169, 155, 0.72)",
-          backgroundColor: "rgba(127, 169, 155, 0.08)",
+          borderColor: "rgba(0, 133, 122, 0.72)",
+          backgroundColor: "rgba(0, 133, 122, 0.08)",
           borderWidth: 1.5,
           borderDash: [4, 4],
           tension: 0.2,
@@ -125,8 +126,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         datasets.push({
           label: "整體配置（回測）",
           data: data.combined_portfolio.points.map((p) => p.market_value),
-          borderColor: "#FAF9F5",
-          backgroundColor: "#FAF9F5",
+          borderColor: CHART.ink,
+          backgroundColor: CHART.ink,
           borderWidth: 2.8,
           tension: 0.16,
           pointRadius: 0,
@@ -151,8 +152,8 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
     datasets.push({
       label: "累積投入本金",
       data: principalData,
-      borderColor: "#8E887D",
-      backgroundColor: "#8E887D",
+      borderColor: CHART.principal,
+      backgroundColor: CHART.principal,
       borderWidth: 1.7,
       borderDash: [6, 4],
       tension: 0,
@@ -178,7 +179,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
             position: "top",
             align: "start",
             labels: {
-              color: "#FAF9F5",
+              color: CHART.ink,
               usePointStyle: true,
               pointStyle: "circle",
               boxWidth: 8,
@@ -187,10 +188,7 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
             },
           },
           tooltip: {
-            backgroundColor: "#23211E",
-            titleColor: "#FAF9F5",
-            bodyColor: "#E6DFD3",
-            borderColor: "#3D3A34",
+            ...CHART.tooltip,
             borderWidth: 1,
             padding: 11,
             callbacks: {
@@ -206,17 +204,17 @@ export function SimulationChart({ data, showCombined }: SimulationChartProps) {
         },
         scales: {
           x: {
-            grid: { color: "#2E2C28" },
+            grid: { color: CHART.grid },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               maxTicksLimit: 8,
               font: { size: 11 },
             },
           },
           y: {
-            grid: { color: "#2E2C28" },
+            grid: { color: CHART.grid },
             ticks: {
-              color: "#B6B0A4",
+              color: CHART.muted,
               font: { size: 11 },
               callback(value) {
                 return formatCompactTwd(Number(value));

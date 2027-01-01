@@ -4,8 +4,9 @@ import {
   CategoryScale, Chart, Filler, Legend, LinearScale,
   LineController, LineElement, PointElement, Tooltip,
 } from "chart.js";
+import { CHART } from "../utils/chartTheme";
 import { FUTURE_YEAR_OPTIONS, monthlyProjection } from "../utils/compound";
-import { formatCompactTwd, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
+import { formatCompactTwd, formatSignedPct, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
 
 Chart.register(CategoryScale, Filler, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -24,6 +25,9 @@ export function QuickPlan() {
   const points = useMemo(() => monthlyProjection(monthly, years, rate), [monthly, years, rate]);
   const end = points[points.length - 1];
   const gain = end.balance - end.principal;
+  // Total return over the principal put in, not an annualised rate.
+  const totalReturnPct = (gain / end.principal) * 100;
+  const statementYears = [...(years === 1 ? [0.5] : [1, 3, 5, 10].filter(n => n < years)), years];
 
   useEffect(() => {
     if (!canvas.current) return;
@@ -34,11 +38,11 @@ export function QuickPlan() {
         datasets: [
           {
             label: "累計本金", data: [],
-            borderColor: "#52728b", borderWidth: 2, borderDash: [5, 5],
+            borderColor: CHART.principal, borderWidth: 2, borderDash: [5, 5],
           },
           {
             label: "預估資產", data: [],
-            borderColor: "#1756ce", backgroundColor: "#377dff1c", borderWidth: 3, fill: true,
+            borderColor: CHART.accent, backgroundColor: CHART.accentFill, borderWidth: 3, fill: true,
           },
         ],
       },
@@ -59,7 +63,7 @@ export function QuickPlan() {
           x: {
             grid: { display: false },
             ticks: {
-              maxRotation: 0, color: "#52657e", autoSkip: false,
+              maxRotation: 0, color: CHART.muted, autoSkip: false,
               callback(_, i) {
                 const intervals = this.chart.width < 420 ? 2 : 4;
                 const step = (this.getLabels().length - 1) / intervals;
@@ -68,8 +72,8 @@ export function QuickPlan() {
             },
           },
           y: {
-            beginAtZero: true, border: { display: false }, grid: { color: "#dce5f1" },
-            ticks: { maxTicksLimit: 5, color: "#52657e", callback: n => formatCompactTwd(Number(n)) },
+            beginAtZero: true, border: { display: false }, grid: { color: CHART.grid },
+            ticks: { maxTicksLimit: 5, color: CHART.muted, callback: n => formatCompactTwd(Number(n)) },
           },
         },
       },
@@ -100,7 +104,7 @@ export function QuickPlan() {
             value={monthly} aria-valuetext={formatTwd(monthly)}
             onChange={e => setMonthly(e.target.valueAsNumber)} />
           <label htmlFor="annual-rate">假設年化報酬率 <strong>{rate}%</strong></label>
-          <input id="annual-rate" type="range" min={-10} max={15} step={0.5}
+          <input id="annual-rate" type="range" min={-10} max={10} step={0.5}
             value={rate} aria-valuetext={`${rate}%`}
             onChange={e => setRate(e.target.valueAsNumber)} />
           <fieldset>
@@ -113,7 +117,7 @@ export function QuickPlan() {
               ))}
             </div>
           </fieldset>
-          <p>假設每月初投入，報酬再投入，採費後報酬率，未計交易成本與個人稅負。把報酬率調到負值，觀察資產低於本金的情況。</p>
+          <p>假設每月初投入，報酬再投入，採費後報酬率，未計交易成本與個人稅負。總報酬率是損益除以累計本金，不是年化報酬率。把報酬率調到負值，觀察資產低於本金的情況。</p>
         </div>
 
         <div className="quick-result">
@@ -121,12 +125,34 @@ export function QuickPlan() {
             <div>{years} 年後預估資產<strong>{formatTwd(end.balance)}</strong></div>
             <div>累計本金<strong>{formatTwd(end.principal)}</strong></div>
             <div>預估損益<strong className={getTaiwanTrendClass(gain)}>{formatSignedTwd(gain)}</strong></div>
+            <div>總報酬率<strong className={getTaiwanTrendClass(gain)}>{formatSignedPct(totalReturnPct)}</strong></div>
           </div>
           <div className="quick-chart">
             <canvas ref={canvas} role="img" aria-label={`每月投入 ${formatTwd(monthly)}，年化報酬率 ${rate}%，${years} 年後本金 ${formatTwd(end.principal)}，預估資產 ${formatTwd(end.balance)}`} />
           </div>
           <div className="quick-legend"><span>預估資產</span><span>累計本金</span></div>
         </div>
+
+        <table className="passbook">
+          <caption>試算明細</caption>
+          <thead>
+            <tr><th scope="col">期間</th><th scope="col">累計本金</th><th scope="col">預估損益</th><th scope="col">預估資產</th></tr>
+          </thead>
+          <tbody>
+            {statementYears.map(n => {
+              const row = points[n * 12];
+              const diff = row.balance - row.principal;
+              return (
+                <tr key={n}>
+                  <th scope="row">{period(n * 12)}</th>
+                  <td>{formatTwd(row.principal)}</td>
+                  <td className={getTaiwanTrendClass(diff)}>{formatSignedTwd(diff)}</td>
+                  <td><span>{formatTwd(row.balance)}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
 
         <div className="quick-next">
           <p>帶入金額、年限與報酬率，接著可調整各檔配置，或切換為自動估算。</p>

@@ -41,15 +41,15 @@ function Curve({ report }: {report: Report}) {
           <svg viewBox="0 0 800 180" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="balance-gradient" x2="0" y2="1">
-                <stop stopColor="#468aff" stopOpacity=".28" />
-                <stop offset="1" stopColor="#468aff" stopOpacity=".02" />
+                <stop stopColor="var(--accent)" stopOpacity=".28" />
+                <stop offset="1" stopColor="var(--accent)" stopOpacity=".02" />
               </linearGradient>
             </defs>
-            {[5, 92.5, 180].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="#dce6f4" />)}
+            {[5, 92.5, 180].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="var(--border-subtle)" />)}
             <polygon fill="url(#balance-gradient)" points={"0,180 " + line("value") + " 800,180"} />
-            <polyline points={line("invested")} stroke="#6a7f9b" strokeDasharray="5 4" />
-            <polyline points={line("value")} stroke="#1756ce" />
-            {!!plan.projection.shock_pct && <polyline points={line("stress")} stroke="#bf6c14" strokeDasharray="8 4" />}
+            <polyline points={line("invested")} stroke="#7d8899" strokeDasharray="5 4" />
+            <polyline points={line("value")} stroke="var(--accent)" />
+            {!!plan.projection.shock_pct && <polyline points={line("stress")} stroke="#b4630a" strokeDasharray="8 4" />}
           </svg>
           <div className="my-row">
             <span>{points[0].label}</span>

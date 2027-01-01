@@ -49,7 +49,7 @@
 .layout-switch {
   padding: 3px;
   border-radius: 12px;
-  background: #eaf0f8;
+  background: var(--accent-soft);
   gap: 0.15rem;
 }
 
@@ -292,11 +292,11 @@
 }
 
 .explore-table tbody tr:hover {
-  background: #f6f9ff;
+  background: var(--accent-soft);
 }
 
 .explore-table tbody tr.chosen {
-  background: #edf5ff;
+  background: var(--accent-soft);
 }
 
 .explorer .compare-table th,
@@ -316,7 +316,7 @@
 
 .explore-table thead th,
 .explorer .compare-table thead th {
-  background: #e7effb;
+  background: var(--accent-soft);
   top: 0;
   left: auto;
   z-index: 2;
@@ -377,7 +377,7 @@
 
 .demo-history {
   margin: 0.4rem 0;
-  color: #ffe1a9;
+  color: var(--badge-moderate-text);
   font-size: 0.9rem;
 }
 

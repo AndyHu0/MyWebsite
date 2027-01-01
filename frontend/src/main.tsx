@@ -2,8 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/theme.css";
 import "./styles/app.css";
-import "./styles/liquid-glass.css";
 import App from "./App";
+// After App, so these rules win over the page stylesheets it imports.
+import "./styles/liquid-glass.css";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {
