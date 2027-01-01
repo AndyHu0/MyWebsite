@@ -7,6 +7,7 @@ import {
 import { CHART } from "../utils/chartTheme";
 import { FUTURE_YEAR_OPTIONS, monthlyProjection } from "../utils/compound";
 import { formatCompactTwd, formatSignedPct, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
+import { SegmentedControl, Slider } from "glisse";
 
 Chart.register(CategoryScale, Filler, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -100,22 +101,23 @@ export function QuickPlan() {
       <div className="quick-plan">
         <div className="quick-inputs">
           <label htmlFor="monthly-deposit">每月投入 <strong>{formatTwd(monthly)}</strong></label>
-          <input id="monthly-deposit" type="range" min={1000} max={50000} step={1000}
+          <Slider id="monthly-deposit" min={1000} max={50000} step={1000}
             value={monthly} aria-valuetext={formatTwd(monthly)}
-            onChange={e => setMonthly(e.target.valueAsNumber)} />
+            onValueChange={value => setMonthly(value)} />
           <label htmlFor="annual-rate">假設年化報酬率 <strong>{rate}%</strong></label>
-          <input id="annual-rate" type="range" min={-10} max={10} step={0.5}
+          <Slider id="annual-rate" min={-10} max={10} step={0.5}
             value={rate} aria-valuetext={`${rate}%`}
-            onChange={e => setRate(e.target.valueAsNumber)} />
+            onValueChange={value => setRate(value)} />
           <fieldset>
             <legend>投入年限</legend>
-            <div className="quick-years">
-              {FUTURE_YEAR_OPTIONS.map(n => (
-                <button type="button" key={n} aria-pressed={years === n}
-                  className={`chip-btn${years === n ? " active" : ""}`}
-                  onClick={() => setYears(n)}>{n} 年</button>
-              ))}
-            </div>
+            <SegmentedControl
+              className="quick-years"
+              size="lg"
+              aria-label="投入年限"
+              value={String(years)}
+              onValueChange={value => setYears(Number(value))}
+              items={FUTURE_YEAR_OPTIONS.map(n => ({ value: String(n), label: `${n} 年` }))}
+            />
           </fieldset>
           <p>假設每月初投入，報酬再投入，採費後報酬率，未計交易成本與個人稅負。總報酬率是損益除以累計本金，不是年化報酬率。把報酬率調到負值，觀察資產低於本金的情況。</p>
         </div>

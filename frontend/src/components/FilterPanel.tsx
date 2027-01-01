@@ -8,6 +8,7 @@ import {
   type SortOption,
 } from "../utils/filterEtfs";
 import { SearchIcon, SlidersIcon } from "./Icons";
+import { Button, SegmentedControl, Slider } from "glisse";
 
 interface FilterPanelProps {
   filter: EtfFilterState;
@@ -124,17 +125,14 @@ export function FilterPanel({
                   {filter.maxExpenseRatio === DEFAULT_ETF_FILTER.maxExpenseRatio ? "不限" : `≤ ${filter.maxExpenseRatio.toFixed(2)}%`}
                 </span>
               </div>
-              <input
-                type="range"
+              <Slider
                 className="range-slider"
                 min={0.1}
                 max={1.5}
                 step={0.05}
                 value={filter.maxExpenseRatio}
-                onChange={(e) =>
-                  onChange({ ...filter, maxExpenseRatio: Number(e.target.value) })
-                }
-              />
+                onValueChange={value => onChange({ ...filter, maxExpenseRatio: value })
+                } />
             </label>
 
             <label className="slider-group">
@@ -144,17 +142,14 @@ export function FilterPanel({
                   ≥ {filter.minDividendYield.toFixed(1)}%
                 </span>
               </div>
-              <input
-                type="range"
+              <Slider
                 className="range-slider"
                 min={0}
                 max={12}
                 step={0.5}
                 value={filter.minDividendYield}
-                onChange={(e) =>
-                  onChange({ ...filter, minDividendYield: Number(e.target.value) })
-                }
-              />
+                onValueChange={value => onChange({ ...filter, minDividendYield: value })
+                } />
             </label>
 
             <label className="slider-group">
@@ -164,17 +159,14 @@ export function FilterPanel({
                   ≥ {filter.minAumBillion.toLocaleString("zh-TW")} 億
                 </span>
               </div>
-              <input
-                type="range"
+              <Slider
                 className="range-slider"
                 min={0}
                 max={3000}
                 step={50}
                 value={filter.minAumBillion}
-                onChange={(e) =>
-                  onChange({ ...filter, minAumBillion: Number(e.target.value) })
-                }
-              />
+                onValueChange={value => onChange({ ...filter, minAumBillion: value })
+                } />
             </label>
 
             <label className="slider-group">
@@ -184,17 +176,14 @@ export function FilterPanel({
                   {filter.maxVolatility === DEFAULT_ETF_FILTER.maxVolatility ? "不限" : `≤ ${filter.maxVolatility}%`}
                 </span>
               </div>
-              <input
-                type="range"
+              <Slider
                 className="range-slider"
                 min={5}
                 max={35}
                 step={1}
                 value={filter.maxVolatility}
-                onChange={(e) =>
-                  onChange({ ...filter, maxVolatility: Number(e.target.value) })
-                }
-              />
+                onValueChange={value => onChange({ ...filter, maxVolatility: value })
+                } />
             </label>
           </div>
 
@@ -239,13 +228,13 @@ export function FilterPanel({
             顯示 <strong>{matchedCount}</strong> / {totalCount} 檔
           </span>
           {!resetDisabled && (
-            <button
+            <Button
               type="button"
-              className="btn btn-ghost btn-sm"
+              size="md"
               onClick={() => onChange(DEFAULT_ETF_FILTER)}
             >
               重設
-            </button>
+            </Button>
           )}
         </div>
         <div className="filter-meta-actions">
@@ -262,20 +251,20 @@ export function FilterPanel({
             )}
           </select>
 
-          <div className="layout-switch" role="group" aria-label="清單顯示方式">
-            <button type="button" aria-pressed={layout === "cards"} onClick={() => onLayout("cards")}>
-              <svg width="16" height="16" fill="currentColor" aria-hidden="true">
+          <SegmentedControl
+            className="layout-switch"
+            aria-label="顯示方式"
+            value={layout}
+            onValueChange={(value) => onLayout(value as typeof layout)}
+            items={[
+              { value: "cards", label: <><svg width="16" height="16" fill="currentColor" aria-hidden="true">
                 <path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z" />
-              </svg>
-              卡片
-            </button>
-            <button type="button" aria-pressed={layout === "table"} onClick={() => onLayout("table")}>
-              <svg width="16" height="16" stroke="currentColor" fill="none" aria-hidden="true">
+              </svg>卡片</> },
+              { value: "table", label: <><svg width="16" height="16" stroke="currentColor" fill="none" aria-hidden="true">
                 <path d="M1 2h14v12H1zM1 6h14M1 10h14M6 2v12" />
-              </svg>
-              表格
-            </button>
-          </div>
+              </svg>表格</> },
+            ]}
+          />
         </div>
       </div>
     </section>

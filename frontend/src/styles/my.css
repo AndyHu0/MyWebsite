@@ -46,7 +46,7 @@
   font-weight: 600;
 }
 .my-check { font-size: .9rem; gap: .35rem; cursor: pointer; }
-.my-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.my-check .lg-checkbox { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .saved-metrics, .report-main {
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -138,7 +138,6 @@
 .report-risk dt { font-size: .86rem; color: var(--ink-secondary); }
 
 @media (max-width: 720px) {
-  .my-page .planner-primary-tab { padding-inline: .5rem; justify-content: center; }
   .my-page .my-quote { gap: .65rem; }
   .my-quote > :first-child { width: 100%; }
   .my-quote > :nth-child(2) { width: 100%; }
@@ -146,7 +145,7 @@
   .my-compare td, .my-compare th { padding: .5rem .25rem; }
   .saved-metrics, .report-main { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .report-actions .my-actions { width: 100%; gap: .35rem; }
-  .report-actions .btn { padding-inline: .45rem; flex: auto; }
+  .report-actions .lg-button { padding-inline: .45rem; flex: auto; }
   .report-main { padding: 1rem; }
   .report-fund { grid-template-columns: 1fr auto; gap: .15rem; }
   .report-fund > :last-child { text-align: left; font-size: .8rem; }

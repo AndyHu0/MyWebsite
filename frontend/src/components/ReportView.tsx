@@ -5,6 +5,7 @@ import {
 import { ETF_COLORS } from "../utils/portfolio";
 import { dividendLabel, modeLabel, reportCsv, type Report } from "../utils/reports";
 import { ArrowLeftIcon } from "./Icons";
+import { Button } from "glisse";
 
 function downloadCsv(report: Report) {
   const url = URL.createObjectURL(new Blob([reportCsv(report)], {type: "text/csv;charset=utf-8"}));
@@ -71,8 +72,8 @@ export function ReportView({ report: r }: {report: Report}) {
         <Link to="/my" className="back-link"><ArrowLeftIcon />我的投資</Link>
         <div className="my-actions">
           <Link to={"/planner?report=" + r.id} className="btn btn-secondary btn-sm">重新試算</Link>
-          <button className="btn btn-secondary btn-sm" onClick={() => downloadCsv(r)}>下載 CSV</button>
-          <button className="btn btn-primary btn-sm" onClick={() => window.print()}>列印／存成 PDF</button>
+          <Button size="md" onClick={() => downloadCsv(r)}>下載 CSV</Button>
+          <Button variant="filled" size="md" onClick={() => window.print()}>列印／存成 PDF</Button>
         </div>
       </div>
       <article className="report-paper">

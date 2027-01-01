@@ -40,6 +40,7 @@ import { readReport } from "../utils/reports";
 import { ScenarioControls } from "../components/ScenarioControls";
 import { defaultProjection, equalWeights, readPlan, rememberPlan } from "../utils/portfolio";
 import "../styles/planner.css";
+import { Button, SegmentedControl, Switch } from "glisse";
 
 const HISTORICAL_YEAR_OPTIONS = [1, 2, 3];
 const MONTHLY_QUICK = [3_000, 5_000, 10_000, 20_000];
@@ -347,11 +348,11 @@ export function PlannerPage() {
   };
 
   const analyzeButton = (
-    <button type="button" className="btn btn-primary btn-sm"
+    <Button type="button" variant="filled" size="md"
       disabled={!canAnalyze} onClick={handleAnalyzeCurrentSimulation}>
       <SparklesIcon size={14} />
       {aiConfigured ? "請 AI 解析這組試算" : "依站內規則解析"}
-    </button>
+    </Button>
   );
 
   return (
@@ -369,32 +370,17 @@ export function PlannerPage() {
         </div>
       )}
 
-      <div className="planner-primary-tabs" role="tablist" aria-label="功能切換">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "advisor"}
-          className={`planner-primary-tab ${
-            activeTab === "advisor" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("advisor")}
-        >
-          <SparklesIcon size={16} />
-          {aiConfigured === false ? "問答規劃" : "AI 問答規劃"}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "simulator"}
-          className={`planner-primary-tab ${
-            activeTab === "simulator" ? "active" : ""
-          }`}
-          onClick={() => setActiveTab("simulator")}
-        >
-          <CalculatorIcon size={16} />
-          投資試算與回測
-        </button>
-      </div>
+      <SegmentedControl
+        className="planner-primary-tabs"
+        size="lg"
+        aria-label="功能切換"
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as typeof activeTab)}
+        items={[
+          { value: "advisor", label: <><SparklesIcon size={16} />{aiConfigured === false ? "問答規劃" : "AI 問答規劃"}</> },
+          { value: "simulator", label: <><CalculatorIcon size={16} />投資試算與回測</> },
+        ]}
+      />
 
       {activeTab === "advisor" ? (
         <div className="planner-tab-body">
@@ -438,32 +424,21 @@ export function PlannerPage() {
           aria-label="ETF 投入金額與時間對照工作台"
         >
           <div className="sim-topbar">
-            <div className="sim-mode-pills" role="tablist" aria-label="試算模式">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={simMode === "future"}
-                className={`sim-mode-pill ${simMode === "future" ? "active" : ""}`}
-                onClick={() => setSimMode("future")}
-              >
-                未來試算（1–20 年）
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={simMode === "historical"}
-                className={`sim-mode-pill ${
-                  simMode === "historical" ? "active" : ""
-                }`}
-                onClick={() => setSimMode("historical")}
-              >
-                歷史回測（1–3 年）
-              </button>
-            </div>
+            <SegmentedControl
+        className="sim-mode-pills"
+        size="lg"
+        aria-label="試算模式"
+        value={simMode}
+        onValueChange={(value) => setSimMode(value as typeof simMode)}
+        items={[
+          { value: "future", label: "未來試算（1–20 年）" },
+          { value: "historical", label: "歷史回測（1–3 年）" },
+        ]}
+      />
 
             <div className="plan-actions">
-              <button className="btn btn-secondary btn-sm" disabled={!simData || simLoading}
-                onClick={() => document.getElementById("plan-results")?.scrollIntoView()}>查看結果 ↓</button>
+              <Button size="md" disabled={!simData || simLoading}
+                onClick={() => document.getElementById("plan-results")?.scrollIntoView()}>查看結果 ↓</Button>
               {analyzeButton}
             </div>
           </div>
@@ -537,26 +512,17 @@ export function PlannerPage() {
 
             <div className="sim-control-row">
               <span className="sim-control-label">投入方式</span>
-              <div className="preset-chips-row">
-                {(
-                  [
-                    { key: "dca", label: "每月定期定額" },
-                    { key: "lump_sum", label: "單筆投入" },
-                    { key: "both", label: "單筆＋定期定額" },
-                  ] as Array<{ key: InvestType; label: string }>
-                ).map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    className={`preset-chip ${
-                      investType === opt.key ? "active" : ""
-                    }`}
-                    onClick={() => setInvestType(opt.key)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                className="invest-type"
+                aria-label="投入方式"
+                value={investType}
+                onValueChange={(value) => setInvestType(value as InvestType)}
+                items={[
+                  { value: "dca", label: "每月定期定額" },
+                  { value: "lump_sum", label: "單筆投入" },
+                  { value: "both", label: "單筆＋定期定額" },
+                ]}
+              />
             </div>
 
             <div className="sim-inputs-grid">
@@ -652,10 +618,9 @@ export function PlannerPage() {
                   ))}
                 </div>
                 <label className="sim-checkbox-label" style={{ marginTop: "0.45rem" }}>
-                  <input
-                    type="checkbox"
+                  <Switch
                     checked={reinvestDividends}
-                    onChange={(e) => setReinvestDividends(e.target.checked)}
+                    onCheckedChange={setReinvestDividends}
                   />
                   <span>
                     {simMode === "future" ? "配息再投入" : "含息還原價計算"}
@@ -704,7 +669,7 @@ export function PlannerPage() {
               {!!simData.summaries.length && !simData.unavailable_tickers.length && (
                 <div className="plan-actions">
                   {simData.combined_portfolio && <label className="sim-checkbox-label">
-                  <input type="checkbox" checked={showCombined} onChange={e => setShowCombined(e.target.checked)} />
+                  <Switch checked={showCombined} onCheckedChange={setShowCombined} />
                   顯示整體配置曲線
                   </label>}
                   <div className="plan-actions">

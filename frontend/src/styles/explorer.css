@@ -17,8 +17,7 @@
   margin-bottom: 1.5rem;
 }
 
-.explorer-top .page-header-clean,
-.explorer-top .planner-primary-tabs {
+.explorer-top .page-header-clean {
   margin-bottom: 0;
 }
 
@@ -93,10 +92,6 @@
 .explorer .sort-select {
   min-height: 39px;
   border-radius: 10px;
-}
-
-.explorer .range-slider {
-  margin-block: 0.55rem;
 }
 
 .explorer .etf-ticker-row:hover > *,

@@ -16,6 +16,7 @@ import {
   type EtfFilterState,
 } from "../utils/filterEtfs";
 import "../styles/explorer.css";
+import { Button, SegmentedControl } from "glisse";
 
 interface OverviewPageProps {
   selectedTickers: string[];
@@ -129,35 +130,28 @@ export function OverviewPage({
           <p>挑選 2～4 檔並排比較，星號收藏保存在此瀏覽器。</p>
         </header>
 
-        <div className="planner-primary-tabs" role="tablist" aria-label="總覽與比較切換">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeView === "list"}
-            className={`planner-primary-tab ${activeView === "list" ? "active" : ""}`}
-            onClick={() => switchView("list")}
-          >
-            <SlidersIcon size={15} />
-            瀏覽與篩選
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeView === "compare"}
-            className={`planner-primary-tab ${
-              activeView === "compare" ? "active" : ""
-            }`}
-            onClick={() => switchView("compare")}
-          >
-            <CompareIcon size={15} />
-            多檔並排比較
-            {selectedTickers.length > 0 && (
-              <span className="nav-count-pill tabular-nums">
-                {selectedTickers.length}
-              </span>
-            )}
-          </button>
-        </div>
+        <SegmentedControl
+        className="planner-primary-tabs"
+        size="lg"
+        aria-label="總覽與比較切換"
+        value={activeView}
+        onValueChange={(value) => switchView(value as typeof activeView)}
+        items={[
+          { value: "list", label: <><SlidersIcon size={15} />瀏覽與篩選</> },
+          {
+            value: "compare",
+            label: (
+              <>
+                <CompareIcon size={15} />
+                多檔並排比較
+                {selectedTickers.length > 0 && (
+                  <span className="nav-count-pill tabular-nums">{selectedTickers.length}</span>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
       </div>
       {activeView === "compare" ? (
         <ComparePage
@@ -189,13 +183,13 @@ export function OverviewPage({
             <div className="state-card">
               <h3>{filter.favoritesOnly && !favorites.size ? "尚未收藏 ETF" : "沒有符合條件的台股 ETF"}</h3>
               <p>可以放寬篩選條件，或一鍵恢復預設清單。</p>
-              <button
+              <Button
                 type="button"
-                className="btn btn-primary"
+                variant="filled" size="lg"
                 onClick={() => setFilter(DEFAULT_ETF_FILTER)}
               >
                 重設篩選條件
-              </button>
+              </Button>
             </div>
           ) : (
             <>
@@ -270,16 +264,16 @@ export function OverviewPage({
                 >
                   清空
                 </button>
-                <button
+                <Button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  variant="filled" size="md"
                   disabled={selectedTickers.length < 2}
                   onClick={() => switchView("compare")}
                 >
                   {selectedTickers.length < 2
                     ? "請再選 1 檔比較"
                     : `開始並排比較 (${selectedTickers.length}) →`}
-                </button>
+                </Button>
               </div>
             </aside>
           )}

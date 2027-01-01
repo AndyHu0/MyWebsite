@@ -25,6 +25,7 @@ import {
   getMacroOutlookLevel,
   getTaiwanTrendClass,
 } from "../utils/format";
+import { Button } from "glisse";
 
 interface ComparePageProps {
   selectedTickers: string[];
@@ -350,13 +351,13 @@ export function ComparePage({
               />
             </div>
             {pickerQuery.trim() !== "" && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                size="md"
                 onClick={() => setPickerQuery("")}
               >
                 清除搜尋
-              </button>
+              </Button>
             )}
           </div>
 
