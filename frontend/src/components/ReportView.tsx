@@ -41,14 +41,14 @@ function Curve({ report }: {report: Report}) {
           <svg viewBox="0 0 800 180" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="balance-gradient" x2="0" y2="1">
-                <stop stopColor="#2a43a8" stopOpacity=".28" />
-                <stop offset="1" stopColor="#2a43a8" stopOpacity=".02" />
+                <stop stopColor="var(--accent)" stopOpacity=".28" />
+                <stop offset="1" stopColor="var(--accent)" stopOpacity=".02" />
               </linearGradient>
             </defs>
-            {[5, 92.5, 180].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="#e3e8ea" />)}
+            {[5, 92.5, 180].map(y => <line key={y} x1="0" x2="800" y1={y} y2={y} stroke="var(--border-subtle)" />)}
             <polygon fill="url(#balance-gradient)" points={"0,180 " + line("value") + " 800,180"} />
             <polyline points={line("invested")} stroke="#7d8899" strokeDasharray="5 4" />
-            <polyline points={line("value")} stroke="#2a43a8" />
+            <polyline points={line("value")} stroke="var(--accent)" />
             {!!plan.projection.shock_pct && <polyline points={line("stress")} stroke="#b4630a" strokeDasharray="8 4" />}
           </svg>
           <div className="my-row">

@@ -19,7 +19,7 @@ export function BrandMarkIcon({ size = 20, ...props }: IconProps) {
       {...props}
     >
       <path d="M3 17v3m5-7v7m5-5v5m5-9v9" strokeWidth={2.6} />
-      <path d="m2 11 6-5 5 3 8-7m-5 0h5v5" stroke="#96f1ff" strokeWidth={2} />
+      <path d="m2 11 6-5 5 3 8-7m-5 0h5v5" stroke="var(--highlight)" strokeWidth={2} />
     </svg>
   );
 }
