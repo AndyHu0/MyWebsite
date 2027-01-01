@@ -9,6 +9,8 @@ import { ETF_COLORS } from "../utils/portfolio";
 import { deleteReport, dividendLabel, loadReports, modeLabel, type Report } from "../utils/reports";
 import { useFavorites } from "../utils/useFavorites";
 import "../styles/my.css";
+import { RouterLink } from "../components/Glass";
+import { Button, Checkbox, TabBar } from "glisse";
 
 function Favorites() {
   const { favorites, storageError, toggleFavorite } = useFavorites();
@@ -35,7 +37,7 @@ function Favorites() {
       <Link to="/etfs" className="btn btn-primary">探索 ETF</Link>
     </div>
   );
-  if (error) return <p role="alert">無法取得最新資料。 <button className="btn btn-secondary" onClick={() => setRetry(n => n+1)}>重試</button></p>;
+  if (error) return <p role="alert">無法取得最新資料。 <Button size="lg" onClick={() => setRetry(n => n+1)}>重試</Button></p>;
   if (!items) return <p role="status">載入收藏中…</p>;
   return (
     <div className="my-favorites">
@@ -54,8 +56,8 @@ function Favorites() {
               </div>
               <Link className="btn btn-secondary btn-sm" to={"/planner?tickers=" + ticker}>帶入試算</Link>
             </> : <span>{ticker} 目前無可用資料</span>}
-            <button className="btn btn-ghost btn-sm" aria-label={"取消收藏 " + ticker}
-              onClick={() => toggleFavorite(ticker)}>取消收藏</button>
+            <Button size="md" aria-label={"取消收藏 " + ticker}
+              onClick={() => toggleFavorite(ticker)}>取消收藏</Button>
           </div>
         );
       })}
@@ -81,7 +83,7 @@ function Comparison({ reports, onClear }: {reports: Report[]; onClear: () => voi
   return (
     <section className="my-compare">
       <div className="my-row"><h2>規劃比較</h2>
-        <button className="btn btn-ghost" onClick={onClear}>清除選取</button>
+        <Button size="lg" onClick={onClear}>清除選取</Button>
       </div>
       <p>各欄保留儲存時的試算結果。請先核對本金、期間與計算假設，再比較期末資產。</p>
       <table>
@@ -124,9 +126,9 @@ function SavedPlans({ reports, refresh }: { reports: Report[]; refresh: () => vo
             <div className="my-row">
               <span className="report-mode">{modeLabel(r)}</span>
               {reports.length > 1 && <label className="my-check">
-                <input type="checkbox" checked={selected.includes(r.id)} aria-label={"比較 " + r.name}
+                <Checkbox checked={selected.includes(r.id)} aria-label={"比較 " + r.name}
                   disabled={chosen.length === 2 && !selected.includes(r.id)}
-                  onChange={e => setSelected(e.target.checked ? [...selected, r.id] : selected.filter(id => id !== r.id))} />
+                  onCheckedChange={checked => setSelected(checked ? [...selected, r.id] : selected.filter(id => id !== r.id))} />
                 比較
               </label>}
             </div>
@@ -146,8 +148,8 @@ function SavedPlans({ reports, refresh }: { reports: Report[]; refresh: () => vo
             {removing === r.id ? (
               <div className="my-actions">
                 <span>確定刪除這份報告？</span>
-                <button className="btn btn-secondary btn-sm" onClick={() => setRemoving("")}>取消</button>
-                <button className="btn btn-ghost btn-sm my-delete" onClick={() => {
+                <Button size="md" onClick={() => setRemoving("")}>取消</Button>
+                <Button size="md" className="my-delete" onClick={() => {
                   try {
                     deleteReport(r.id);
                     setSelected(selected.filter(id => id !== r.id));
@@ -155,13 +157,13 @@ function SavedPlans({ reports, refresh }: { reports: Report[]; refresh: () => vo
                     setError("");
                     refresh();
                   } catch { setError("無法刪除，請檢查瀏覽器的儲存權限。"); }
-                }}>確認刪除</button>
+                }}>確認刪除</Button>
               </div>
             ) : (
               <div className="my-actions">
                 <Link className="btn btn-primary btn-sm" to={"/my/" + r.id}>查看報告</Link>
                 <Link className="btn btn-secondary btn-sm" to={"/planner?report=" + r.id}>重新試算</Link>
-                <button className="btn btn-ghost btn-sm my-delete" aria-label={"刪除 " + r.name} onClick={() => setRemoving(r.id)}>刪除</button>
+                <Button size="md" className="my-delete" aria-label={"刪除 " + r.name} onClick={() => setRemoving(r.id)}>刪除</Button>
               </div>
             )}
           </article>
@@ -203,12 +205,16 @@ export default function MyPage() {
           {showFavorites ? "探索 ETF →" : "＋ 新增規劃"}
         </Link>
       </div>
-      <nav className="planner-primary-tabs" aria-label="個人化中心">
-        <Link to="/my" className={"planner-primary-tab" + (!showFavorites ? " active" : "")}
-          aria-current={!showFavorites ? "page" : undefined}>我的規劃（{reports.length}）</Link>
-        <Link to="/my?view=favorites" className={"planner-primary-tab" + (showFavorites ? " active" : "")}
-          aria-current={showFavorites ? "page" : undefined}>收藏 ETF</Link>
-      </nav>
+      <TabBar
+        className="planner-primary-tabs"
+        aria-label="個人化中心"
+        link={RouterLink}
+        value={showFavorites ? "favorites" : "plans"}
+        items={[
+          { value: "plans", href: "/my", label: `我的規劃（${reports.length}）` },
+          { value: "favorites", href: "/my?view=favorites", label: "收藏 ETF" },
+        ]}
+      />
       {blocked && <p role="alert">瀏覽器已封鎖本機儲存，無法讀取規劃與收藏。</p>}
       {skipped > 0 && <p role="status">有 {skipped} 份規劃的資料不完整，已略過。</p>}
       {showFavorites ? <Favorites /> : !blocked && <SavedPlans reports={reports} refresh={() => setLibrary(loadReports())} />}

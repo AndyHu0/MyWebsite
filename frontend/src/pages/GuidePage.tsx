@@ -6,6 +6,7 @@ import { QuickPlan } from "../components/QuickPlan";
 import { formatDateTime, formatPrice, formatSignedPct, formatVolume, getTaiwanTrendClass } from "../utils/format";
 import "../styles/guide.css";
 import type { EtfCategory, EtfItem } from "../types/etf";
+import { Button } from "glisse";
 
 const BASICS = [
   {
@@ -168,10 +169,10 @@ export function GuidePage() {
         {status === "error" && (
           <div className="popular-error" role="alert">
             無法取得 ETF 資料，仍可使用複利試算。
-            <button className="btn btn-secondary" type="button" onClick={() => {
+            <Button size="lg" type="button" onClick={() => {
               setStatus("loading");
               setAttempt(n => n + 1);
-            }}>重新載入</button>
+            }}>重新載入</Button>
           </div>
         )}
         {status === "ready" && popular.length === 0 && <p>目前沒有可供排行的成交量資料。</p>}

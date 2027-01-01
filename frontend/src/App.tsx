@@ -14,8 +14,10 @@ import {
   SlidersIcon,
   SparklesIcon,
 } from "./components/Icons";
+import { RouterLink, useMediaQuery } from "./components/Glass";
 import { DetailPage } from "./pages/DetailPage";
 import { GuidePage } from "./pages/GuidePage";
+import { TabBar } from "glisse";
 
 const OverviewPage = lazy(() => import("./pages/OverviewPage").then(m => ({ default: m.OverviewPage })));
 const PlannerPage = lazy(() => import("./pages/PlannerPage").then(m => ({ default: m.PlannerPage })));
@@ -50,7 +52,14 @@ function CompareRedirect() {
 
 function SiteHeader({ compareCount }: { compareCount: number }) {
   const { pathname } = useLocation();
-  const exploring = pathname === "/etfs" || pathname.startsWith("/etf/");
+  // Phones get an iOS-style bottom bar with icons; wider screens stay text only.
+  const icons = useMediaQuery("(max-width: 720px)");
+  const active =
+    pathname === "/" ? "home"
+    : pathname === "/etfs" || pathname.startsWith("/etf/") ? "etfs"
+    : pathname === "/planner" ? "planner"
+    : pathname === "/my" || pathname.startsWith("/my/") ? "my"
+    : null;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -61,29 +70,32 @@ function SiteHeader({ compareCount }: { compareCount: number }) {
       <Link to="/" className="brand-link">
         台股 ETF 指南
       </Link>
-      <nav className="site-nav" aria-label="主導覽列">
-        <Link to="/" aria-current={pathname === "/" ? "page" : undefined}>
-          <HomeIcon size={18} />
-          首頁
-        </Link>
-        <Link to="/etfs" aria-current={exploring ? "location" : undefined}>
-          <SlidersIcon size={18} />
-          ETF 探索
-          {compareCount > 0 && (
-            <span className="nav-count-pill" aria-label={`已選 ${compareCount} 檔比較`}>
-              {compareCount}
-            </span>
-          )}
-        </Link>
-        <Link to="/planner" aria-current={pathname === "/planner" ? "page" : undefined}>
-          <SparklesIcon size={18} />
-          投資規劃
-        </Link>
-        <Link to="/my" aria-current={pathname === "/my" || pathname.startsWith("/my/") ? "page" : undefined}>
-          <ProfileIcon />
-          我的投資
-        </Link>
-      </nav>
+      <TabBar
+        className="site-nav"
+        aria-label="主導覽列"
+        link={RouterLink}
+        value={active}
+        items={[
+          { value: "home", href: "/", label: "首頁", icon: icons ? <HomeIcon /> : undefined },
+          {
+            value: "etfs",
+            href: "/etfs",
+            icon: icons ? <SlidersIcon /> : undefined,
+            label: (
+              <>
+                ETF 探索
+                {compareCount > 0 && (
+                  <span className="nav-count-pill" aria-label={`已選 ${compareCount} 檔比較`}>
+                    {compareCount}
+                  </span>
+                )}
+              </>
+            ),
+          },
+          { value: "planner", href: "/planner", label: "投資規劃", icon: icons ? <SparklesIcon /> : undefined },
+          { value: "my", href: "/my", label: "我的投資", icon: icons ? <ProfileIcon /> : undefined },
+        ]}
+      />
     </header>
   );
 }

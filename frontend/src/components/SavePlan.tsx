@@ -1,12 +1,13 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { SimulationResponse } from "../types/etf";
 import { makeReport, reportTitle, saveReport } from "../utils/reports";
 import { BookmarkIcon } from "./Icons";
+import { Button, Modal } from "glisse";
 
 export function SavePlan({ data, disabled }: { data: SimulationResponse; disabled?: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const [open, setOpen] = useState(false);
+  const formId = useId();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -14,39 +15,38 @@ export function SavePlan({ data, disabled }: { data: SimulationResponse; disable
       (data.params.tickers.length > 1 && !data.combined_portfolio)) return null;
   return (
     <>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={disabled}
+      <Button type="button" size="md" disabled={disabled}
         onClick={() => {
           setError("");
           setName(reportTitle(data));
-          dialog.current?.showModal();
+          setOpen(true);
         }}>
         <BookmarkIcon />儲存規劃
-      </button>
-      <dialog className="save-dialog" ref={dialog} aria-labelledby={titleId}>
-        <form onSubmit={e => {
+      </Button>
+      <Modal className="save-dialog" open={open} onOpenChange={setOpen} title="儲存投資規劃"
+        footer={<>
+          <Button size="lg" onClick={() => setOpen(false)}>取消</Button>
+          <Button type="submit" form={formId} variant="filled" size="lg" disabled={!name.trim() || disabled}>儲存並查看報告</Button>
+        </>}>
+        <form id={formId} onSubmit={e => {
           e.preventDefault();
           try {
             const report = makeReport(data, name);
             saveReport(report);
-            dialog.current?.close();
+            setOpen(false);
             navigate("/my/" + report.id);
           } catch (err) {
             setError(err instanceof Error ? err.message : "無法儲存規劃。");
           }
         }}>
-          <h2 id={titleId}>儲存投資規劃</h2>
           <label>規劃名稱
             <input type="text" maxLength={60} required autoComplete="off"
               value={name} onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} />
           </label>
           <p>試算條件與結果只會存在此瀏覽器，使用同一瀏覽器的人也能查看。清除網站資料後，規劃將一併移除。</p>
           {error && <p role="alert">{error}</p>}
-          <div className="plan-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => dialog.current?.close()}>取消</button>
-            <button type="submit" className="btn btn-primary" disabled={!name.trim() || disabled}>儲存並查看報告</button>
-          </div>
         </form>
-      </dialog>
+      </Modal>
     </>
   );
 }

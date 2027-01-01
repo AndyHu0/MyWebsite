@@ -1,5 +1,6 @@
 import type { ProjectionSettings } from "../types/etf";
 import { defaultProjection } from "../utils/portfolio";
+import { Button, Slider } from "glisse";
 
 interface Props {
   years: number;
@@ -14,7 +15,7 @@ export function ScenarioControls({ years, settings, onChange }: Props) {
     <section className="scenario-controls" aria-label="未來情境設定">
       <div className="allocation-title">
         <strong>情境設定</strong>
-        <button className="btn btn-ghost btn-sm" onClick={() => onChange(defaultProjection)}>恢復預設</button>
+        <Button size="md" onClick={() => onChange(defaultProjection)}>恢復預設</Button>
       </div>
       <div className="scenario-grid tabular-nums">
         <div>
@@ -25,9 +26,9 @@ export function ScenarioControls({ years, settings, onChange }: Props) {
                 onClick={() => update({annual_return_pct: v})}>{v === null ? "自動" : v + "%"}</button>
             ))}
           </div>
-          <input id="annual-rate" type="range" min={-30} max={30} step={0.1} value={rate ?? 0}
+          <Slider id="annual-rate" min={-30} max={30} step={0.1} value={rate ?? 0}
             aria-valuetext={rate === null ? "自動估算" : rate + "%"}
-            onChange={e => update({annual_return_pct: Number(e.target.value)})} />
+            onValueChange={value => update({annual_return_pct: value})} />
           <small>拖曳自訂 −30% 至 30%，各檔套用同一費後報酬率。</small>
         </div>
         <div>
@@ -38,8 +39,8 @@ export function ScenarioControls({ years, settings, onChange }: Props) {
                 onClick={() => update({inflation_pct: v})}>{v + "%"}</button>
             ))}
           </div>
-          <input id="inflation" type="range" min={0} max={10} step={0.1} value={inflation}
-            aria-valuetext={inflation + "%"} onChange={e => update({inflation_pct: Number(e.target.value)})} />
+          <Slider id="inflation" min={0} max={10} step={0.1} value={inflation}
+            aria-valuetext={inflation + "%"} onValueChange={value => update({inflation_pct: value})} />
           <small>以今天的物價衡量期末資產，投入金額維持不變。</small>
         </div>
         <div>

@@ -14,6 +14,7 @@ import type { PricePoint } from "../types/etf";
 import { InfoIcon } from "./Icons";
 import { formatPrice, formatSignedPct } from "../utils/format";
 import { CHART } from "../utils/chartTheme";
+import { SegmentedControl } from "glisse";
 
 Chart.register(
   LineController,
@@ -225,18 +226,13 @@ export function PriceChart({
 
         <div className="dark-chart-right">
           {showRangeSwitcher && (
-            <div className="dark-range-pills" role="group" aria-label="走勢區間切換">
-              {RANGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  className={`dark-range-pill ${range === opt.key ? "active" : ""}`}
-                  onClick={() => setRange(opt.key)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              className="dark-range-pills"
+              aria-label="走勢區間切換"
+              value={range}
+              onValueChange={(value) => setRange(value as typeof range)}
+              items={RANGE_OPTIONS.map((opt) => ({ value: opt.key, label: opt.label }))}
+            />
           )}
 
           {stats ? (

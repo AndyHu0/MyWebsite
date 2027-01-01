@@ -11,6 +11,7 @@ import {
 } from "chart.js";
 import type { NormalizedSeries } from "../types/etf";
 import { CHART } from "../utils/chartTheme";
+import { SegmentedControl } from "glisse";
 
 Chart.register(
   LineController,
@@ -223,19 +224,13 @@ export function CompareChart({ series, commonDates }: CompareChartProps) {
         </div>
 
         {showRangeSwitcher && (
-          <div className="dark-range-pills" role="group" aria-label="比較區間切換">
-            {COMPARE_RANGES.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                className={`dark-range-pill ${range === opt.key ? "active" : ""}`}
-                aria-pressed={range === opt.key}
-                onClick={() => setRange(opt.key)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+              className="dark-range-pills"
+              aria-label="比較區間切換"
+              value={range}
+              onValueChange={(value) => setRange(value as typeof range)}
+              items={COMPARE_RANGES.map((opt) => ({ value: opt.key, label: opt.label }))}
+            />
         )}
       </div>
 

@@ -22,6 +22,7 @@ import {
   getMacroOutlookLevel,
   getTaiwanTrendClass,
 } from "../utils/format";
+import { Button } from "glisse";
 
 interface DetailPageProps {
   selectedTickers: string[];
@@ -120,9 +121,9 @@ export function DetailPage({
           </button>
 
           {selectedTickers.length >= 2 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-primary btn-sm"
+              variant="filled" size="md"
               onClick={() =>
                 navigate(
                   `/etfs?view=compare&tickers=${encodeURIComponent(
@@ -132,7 +133,7 @@ export function DetailPage({
               }
             >
               前往並排比較 ({selectedTickers.length}) →
-            </button>
+            </Button>
           )}
         </div>
       </div>

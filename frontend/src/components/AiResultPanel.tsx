@@ -6,6 +6,7 @@ import { formatTwd } from "../utils/format";
 import { SavePlan } from "./SavePlan";
 import { Allocation, PlanSummary } from "./Portfolio";
 import { CalculatorIcon, InfoIcon, SparklesIcon } from "./Icons";
+import { Button } from "glisse";
 
 const QUICK_FOLLOWUPS = [
   "為什麼這樣分配比例？",
@@ -114,24 +115,24 @@ export function AiResultPanel({
 
         <div className="ai-result-actions">
           <SavePlan data={preview} />
-          <button
+          <Button
             type="button"
-            className="btn btn-secondary btn-sm"
+            size="md"
             onClick={onRestartWizard}
           >
             重新問答
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-primary btn-sm"
+            variant="filled" size="md"
             onClick={() => onViewSimulator("future")}
           >
             <CalculatorIcon size={14} />
             套用未來試算
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onViewSimulator("historical")}>
+          </Button>
+          <Button type="button" size="md" onClick={() => onViewSimulator("historical")}>
             回測這組配置（{Math.min(3, plan.years)} 年）
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -255,13 +256,13 @@ export function AiResultPanel({
                 onChange={(e) => setQuestionInput(e.target.value)}
                 disabled={followupLoading}
               />
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary btn-sm"
+                variant="filled" size="md"
                 disabled={followupLoading || !questionInput.trim()}
               >
                 {followupLoading ? "回覆中…" : "送出"}
-              </button>
+              </Button>
             </form>
           </>
         )}

@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react";
 import type { SimulationResponse } from "../types/etf";
 import { formatSignedPct, formatSignedTwd, formatTwd, getTaiwanTrendClass } from "../utils/format";
 import { adjustWeight, ETF_COLORS, type Weights } from "../utils/portfolio";
+import { Button, Slider } from "glisse";
 
 interface AllocationProps {
   tickers: string[];
@@ -29,16 +31,16 @@ export function Allocation({tickers, weights, initial, monthly, onChange, onRese
         <div className="allocation-title">
           <strong>投入配置</strong>
           {onReset && tickers.length > 1 && (
-            <button className="btn btn-ghost btn-sm" onClick={onReset}>重設均分</button>
+            <Button size="md" onClick={onReset}>重設均分</Button>
           )}
         </div>
         {tickers.map((t, i) => (
           <div className="allocation-row" key={t}>
             <strong><i style={{background: ETF_COLORS[i]}} />{t}</strong>
             {onChange && tickers.length > 1 && (
-              <input type="range" aria-label={t + " 配置比例"} min={1} max={101 - tickers.length}
-                value={weights[t]} aria-valuetext={weights[t] + "%"} style={{accentColor: ETF_COLORS[i]}}
-                onChange={e => onChange(adjustWeight(weights, t, Number(e.target.value)))} />
+              <Slider aria-label={t + " 配置比例"} min={1} max={101 - tickers.length}
+                value={weights[t]} aria-valuetext={weights[t] + "%"} style={{"--lg-fill": ETF_COLORS[i]} as CSSProperties}
+                onValueChange={value => onChange(adjustWeight(weights, t, value))} />
             )}
             <b>{weights[t]}%</b>
             <span>

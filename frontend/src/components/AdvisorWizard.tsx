@@ -16,6 +16,7 @@ import {
 } from "../data/advisorQuestions";
 import type { AdvisorProfile, QaTranscriptEntry } from "../types/etf";
 import { ArrowLeftIcon, SparklesIcon } from "./Icons";
+import { Button } from "glisse";
 
 interface AdvisorWizardProps {
   loading: boolean;
@@ -293,14 +294,14 @@ export function AdvisorWizard({
             </div>
 
             <div className="wizard-submit-row">
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary"
+                variant="filled" size="lg"
                 disabled={loading}
               >
                 <SparklesIcon size={16} />
                 {loading ? "正在產生個人化解析…" : aiConfigured ? "產生 AI 解析與買法建議" : "依站內規則產生配置"}
-              </button>
+              </Button>
             </div>
           </form>
         )}
