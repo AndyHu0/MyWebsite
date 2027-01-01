@@ -1,52 +1,46 @@
 /* ============================================================
-   存摺帳本：版面與元件層
+   液態玻璃：材質與版面層
    ============================================================ */
 
-/* Masthead */
-.site-header {
-  top: 0;
-  width: 100%;
-  margin: 0;
-  padding: 0 max(var(--gutter), (100% - 1152px) / 2);
-  min-height: 64px;
-  background: var(--bg-surface);
-  border: 0;
-  border-bottom: 1px solid var(--border-strong);
-  border-radius: 0;
-}
-
-.brand-link { font-family: var(--font-serif); font-weight: 900; }
-.brand-mark { background: var(--ink-primary); border-radius: var(--radius-btn); box-shadow: none; }
-
-@media (min-width: 721px) {
-  .site-nav { align-self: stretch; align-items: stretch; }
-  .site-nav a { border-radius: 0; border-block: 3px solid transparent; }
-  .site-nav a:hover { background: var(--bg-card-subtle); }
-  .site-nav a[aria-current] { background: none; color: var(--accent); border-bottom-color: var(--accent); }
-}
+/* Floating capsule masthead */
+.site-header { top: 0.75rem; padding: 0.4rem 0.5rem 0.4rem 0.9rem; border-radius: 999px; }
+.brand-link { font-weight: 700; }
+.brand-mark { background: linear-gradient(145deg, var(--accent), var(--ink-primary)); border-radius: 50%; box-shadow: inset 0 1px 2px #ffffff8c; }
+.site-nav a { border-radius: 999px; }
+.site-nav a:hover { background: #ffffff80; color: var(--accent); }
+.site-nav a[aria-current] { background: #ffffffd1; color: var(--accent); box-shadow: 0 4px 14px #2a23501f, inset 0 1px 0 #fff; }
 
 @media (max-width: 720px) {
-  .site-header { background: none; border: 0; padding: 0.9rem var(--gutter); }
-  .site-nav { border-top: 1px solid var(--border-strong); }
+  /* .app-shell outranks the panel rule: a blurred header would trap the fixed bottom nav */
+  .app-shell .site-header { position: static; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0.4rem 0; }
+  .site-nav { inset-inline: 0.75rem; bottom: calc(0.5rem + env(safe-area-inset-bottom)); padding: 0.3rem; border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: var(--glass-shadow); }
+  .site-nav a { border-radius: 999px; }
 }
 
-/* Flat panels */
+/* Glass panels */
 .etf-card, .filter-panel, .compare-selector-panel, .compare-table-wrap,
 .guide-card, .guide-table-wrap, .detail-quote-card, .dimension-card,
 .markdown-article, .analyst-note-box, .state-card, .sim-controls-card,
 .sim-summary-card, .wizard-card, .ai-result-card, .ai-portfolio-preview,
 .ai-detail-box, .ai-risk-box, .ai-etf-pick, .ai-tip-box, .pagination-bar,
-.dark-chart-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  box-shadow: none;
+.dark-chart-panel, .quick-plan, .clean-card, .popular-grid, .site-header {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
-.etf-card { transition: border-color 0.15s; }
-.etf-card:hover { transform: none; border-color: var(--border-strong); }
+.etf-card, .filter-panel, .compare-selector-panel, .compare-table-wrap,
+.guide-card, .guide-table-wrap, .detail-quote-card, .dimension-card,
+.markdown-article, .analyst-note-box, .state-card, .sim-controls-card,
+.sim-summary-card, .wizard-card, .ai-result-card, .ai-portfolio-preview,
+.ai-detail-box, .ai-risk-box, .ai-etf-pick, .ai-tip-box, .pagination-bar,
+.dark-chart-panel, .clean-card, .popular-grid { border-radius: var(--radius-card); }
+
+.etf-card { transition: box-shadow 0.2s; }
+.etf-card:hover { box-shadow: var(--glass-shadow-hover); }
 .etf-card.etf-card--selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.dark-chart-panel { border-top: 3px solid var(--ink-primary); }
 .dark-chart-title { font-weight: 700; }
 
 .ai-turn--assistant, .ai-turn--user, .ai-notice-bar,
@@ -77,13 +71,14 @@ input[type="text"], input[type="number"], input[type="search"] {
 
 .horizon-row--active td, .horizon-row--active th { background: var(--accent-soft); }
 
-/* Inverted ink blocks */
+/* Tinted dark glass */
 .guide-cta-banner {
   --dark-panel-text: #ffffff;
   --dark-panel-muted: #c3cbe0;
-  background: var(--ink-primary);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ink-primary) 88%, transparent), color-mix(in srgb, var(--accent) 82%, transparent));
+  box-shadow: 0 16px 40px #2a235033, inset 0 1px 0 #ffffff4d;
 }
-.floating-compare-bar { background: var(--ink-primary); }
+.floating-compare-bar { background: color-mix(in srgb, var(--ink-primary) 86%, transparent); backdrop-filter: var(--glass-blur); }
 
 /* Landing hero: title left, introduction right, shared baseline */
 .landing-hero {
@@ -92,15 +87,14 @@ input[type="text"], input[type="number"], input[type="search"] {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 3rem;
-  padding-block: 0.5rem 1.5rem;
-  margin-bottom: 1.5rem;
-  border-bottom: 3px double var(--ink-primary);
+  padding-block: 1rem 1.25rem;
+  margin-bottom: 1rem;
 }
-.landing-title { font-size: clamp(2.1rem, 6vw, 4rem); font-weight: 900; line-height: 1.15; }
+.landing-title { font-size: clamp(2.1rem, 6vw, 4rem); font-weight: 700; line-height: 1.15; }
 .landing-lead { max-width: 24em; margin: 0 0 1rem; line-height: 1.75; color: var(--ink-secondary); }
 
 /* Signature: the passbook */
-.quick-plan { padding: 0; gap: 0; overflow: hidden; border-color: var(--border-strong); }
+.quick-plan { padding: 0; gap: 0; overflow: hidden; border-radius: var(--radius-panel); }
 .quick-inputs { padding: clamp(1rem, 2.5vw, 2rem); border-right: 1px dashed var(--border-strong); }
 .quick-result { background: none; border-radius: 0; padding: clamp(1rem, 2.5vw, 2rem); }
 
@@ -109,7 +103,7 @@ input[type="text"], input[type="number"], input[type="search"] {
   width: 100%;
   border-collapse: collapse;
   border-top: 2px solid var(--ink-primary);
-  background: var(--bg-card-subtle);
+  background: var(--glass-bg-subtle);
   font-size: 0.92rem;
 }
 .passbook caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -129,18 +123,15 @@ input[type="text"], input[type="number"], input[type="search"] {
 
 /* Ledger entries replace boxed cards for reading content */
 .clean-section-title { font-size: 1.5rem; }
-.ledger-list { gap: 0 2rem; border-top: 2px solid var(--ink-primary); }
-.ledger-list .clean-card {
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--border-strong);
-  border-radius: 0;
-  padding: 1.1rem 0;
-}
+.ledger-list { gap: 1rem; }
+.ledger-list .clean-card:hover { box-shadow: var(--glass-shadow-hover); }
+.ledger-list .clean-card { padding: 1.25rem 1.35rem; }
 
 /* Popular ranking as statement rows */
-.popular-grid { grid-template-columns: 1fr; gap: 0; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-card); }
+.popular-grid { grid-template-columns: 1fr; gap: 0; overflow: hidden; }
 .popular-card {
+  background: none;
+  box-shadow: none;
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
   align-items: center;
@@ -152,7 +143,7 @@ input[type="text"], input[type="number"], input[type="search"] {
 .popular-card + .popular-card { border-top: 1px solid var(--border-subtle); }
 .popular-card:hover { background: var(--accent-soft); }
 .popular-name { margin: 0; }
-.popular-name span:first-child { padding: 0; min-width: 1.5rem; background: none; font-family: var(--font-serif); font-size: 1.4rem; }
+.popular-name span:first-child { padding: 0; min-width: 1.5rem; background: none; font-size: 1.4rem; }
 .popular-name span:last-child { display: none; }
 .popular-quote strong { font-size: 1.15rem; }
 
@@ -166,6 +157,14 @@ input[type="text"], input[type="number"], input[type="search"] {
   .passbook { font-size: 0.8rem; }
   /* principal is recoverable from balance minus gain; keep the table readable */
   .passbook th:nth-child(2), .passbook td:nth-child(2) { display: none; }
+}
+
+/* Solid surfaces where glass is unsupported or unwanted */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-bg: #fff; --glass-bg-elevated: #fff; --glass-bg-subtle: var(--bg-card-subtle); --glass-blur: none; --glass-blur-heavy: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: #fffffff2; --glass-bg-elevated: #fff; }
 }
 
 @media (prefers-reduced-motion: reduce) {
