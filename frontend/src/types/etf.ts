@@ -77,6 +77,7 @@ export interface EtfDetailResponse {
   etf: EtfItem;
   overview_html: string;
   price_history: PricePoint[];
+  history_is_demo: boolean;
   criteria: CriteriaMap;
 }
 

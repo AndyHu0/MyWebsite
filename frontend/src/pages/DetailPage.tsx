@@ -87,7 +87,7 @@ export function DetailPage({
     );
   }
 
-  const { etf, overview_html, price_history, criteria } = data;
+  const { etf, overview_html, price_history, history_is_demo, criteria } = data;
   const isSelected = selectedTickers.includes(etf.ticker);
   const atLimit = !isSelected && selectedTickers.length >= 4;
   const trendClass = getTaiwanTrendClass(etf.price_change);
@@ -233,7 +233,7 @@ export function DetailPage({
         ticker={etf.ticker}
         name={etf.name}
         history={price_history}
-        priceSourceLabel={etf.price_source_label}
+        priceSourceLabel={history_is_demo ? "示範走勢" : etf.price_source_label}
       />
 
       <section aria-label="四大面向三級燈號判定">

@@ -73,6 +73,21 @@ class MarketDataServiceTests(TestCase):
             overview_md="內容",
         )
 
+    @patch("mysite.services.market_data.fetch_yahoo_chart")
+    def test_short_refresh_backfills_full_range_until_live_history_exists(self, mock_fetch):
+        mock_fetch.return_value = _sample_payload()
+        etf = self._create_etf()
+        update_single_etf(etf, range_str="5d")
+        self.assertNotIn("range_str", mock_fetch.call_args.kwargs)  # default 3y
+
+        for day in range(1, 21):
+            PriceRecord.objects.create(
+                etf=etf, trade_date=date(2025, 1, day),
+                close_price=100, adj_close_price=100,
+            )
+        update_single_etf(etf, range_str="5d")
+        self.assertEqual(mock_fetch.call_args.kwargs["range_str"], "5d")
+
     def test_parse_yahoo_chart_valid_with_adjclose_and_lots(self):
         records, latest, prev = parse_yahoo_chart(_sample_payload())
         self.assertEqual(len(records), 3)
@@ -406,6 +421,12 @@ class MarketDataServiceTests(TestCase):
             volume=8000,
             is_demo=False,
         )
+        # Enough live history that only the short 5d range is needed
+        for day in range(3, 23):
+            PriceRecord.objects.create(
+                etf=etf, trade_date=date(2025, 1, day),
+                close_price=150, adj_close_price=145,
+            )
 
         refreshed = refresh_etf_if_stale(etf)
         self.assertTrue(refreshed)

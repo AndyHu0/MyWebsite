@@ -3,6 +3,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db import models
 
 
+# Fewer live daily rows than this is too short to replace a longer demo history.
+MIN_HISTORY_ROWS = 20
+
+
 class ETF(models.Model):
     class Category(models.TextChoices):
         MARKET = "market", "市值型"

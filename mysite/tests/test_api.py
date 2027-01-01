@@ -1,5 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -216,6 +217,21 @@ class ETFAPITests(TestCase):
         self.assertEqual(resp.status_code, 404)
         self.assertIn("application/json", resp["Content-Type"])
         self.assertIn("error", resp.json())
+
+    def test_demo_history_stays_until_enough_live_rows_accumulate(self):
+        call_command("seed_etfs", verbosity=0)
+        etf = ETF.objects.get(ticker="0050")
+        etf.price_records.order_by("-trade_date").first().delete()
+        latest = etf.price_records.order_by("-trade_date").first().trade_date
+        for offset in (1, 2):
+            PriceRecord.objects.create(
+                etf=etf, trade_date=latest + timedelta(days=offset),
+                close_price=150, adj_close_price=150,
+            )
+        with patch("mysite.views.refresh_etf_if_stale", return_value=False):
+            detail = self.client.get("/api/etfs/0050/").json()
+        self.assertGreater(len(detail["price_history"]), 700)
+        self.assertTrue(detail["history_is_demo"])
 
     def test_detail_and_compare_do_not_mix_demo_and_single_live_sync_row(self):
         # Re-graded Important (Minor #2): seed_etfs (756 demo rows) + sync_tw_etfs (1 live row) must not stitch a cliff

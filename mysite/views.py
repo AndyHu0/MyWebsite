@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.static import serve
 
 from mysite.evaluation import EVALUATION_CRITERIA, evaluate_etf
-from mysite.models import ETF, PriceRecord
+from mysite.models import MIN_HISTORY_ROWS, ETF, PriceRecord
 from mysite.services.ai_advisor import (
     AiAdvisorError,
     answer_followup,
@@ -55,7 +55,7 @@ def _select_clean_price_records(records):
     all_rows = list(records)
     live_rows = [r for r in all_rows if not r.is_demo]
     demo_rows = [r for r in all_rows if r.is_demo]
-    if len(live_rows) >= 2:
+    if len(live_rows) >= MIN_HISTORY_ROWS:
         return live_rows
     if len(demo_rows) >= 2:
         return demo_rows
@@ -184,6 +184,7 @@ def api_etf_detail(request, ticker: str):
             "overview_html": str(render_markdown(etf.overview_md)),
             "analyst_note": etf.analyst_note,
             "price_history": price_history,
+            "history_is_demo": bool(records) and records[0].is_demo,
             "criteria": EVALUATION_CRITERIA,
         }
     )
